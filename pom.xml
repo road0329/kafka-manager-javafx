@@ -101,6 +101,72 @@
                     </execution>
                 </executions>
             </plugin>
+
+            <!--
+              jpackage 打包（原生安装包，含应用图标）
+              使用命令：
+                mac:     mvn -Pmac-package     jpackage:jpackage
+                windows: mvn -Pwindows-package jpackage:jpackage
+              需要 JDK 17+ 提供 jpackage 命令。
+            -->
+            <plugin>
+                <groupId>org.panteleyev</groupId>
+                <artifactId>jpackage-maven-plugin</artifactId>
+                <version>1.6.5</version>
+                <configuration>
+                    <name>Kafka Manager</name>
+                    <appVersion>${project.version}</appVersion>
+                    <vendor>road0329</vendor>
+                    <destination>${project.build.directory}/dist</destination>
+                    <input>${project.build.directory}</input>
+                    <mainJar>${project.artifactId}-${project.version}.jar</mainJar>
+                    <mainClass>com.kafka.manager.MainApp</mainClass>
+                    <javaOptions>
+                        <option>--enable-native-access=ALL-UNNAMED</option>
+                    </javaOptions>
+                </configuration>
+            </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!-- macOS: 生成 .dmg 或 .app，图标使用 .icns -->
+        <profile>
+            <id>mac-package</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.panteleyev</groupId>
+                        <artifactId>jpackage-maven-plugin</artifactId>
+                        <configuration>
+                            <type>DMG</type>
+                            <icon>packaging/app-icon.icns</icon>
+                            <macPackageIdentifier>com.kafka.manager</macPackageIdentifier>
+                            <macPackageName>Kafka Manager</macPackageName>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+
+        <!-- Windows: 生成 .exe 或 .msi，图标使用 .ico -->
+        <profile>
+            <id>windows-package</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.panteleyev</groupId>
+                        <artifactId>jpackage-maven-plugin</artifactId>
+                        <configuration>
+                            <type>EXE</type>
+                            <icon>packaging/app-icon.ico</icon>
+                            <winMenu>true</winMenu>
+                            <winShortcut>true</winShortcut>
+                            <winDirChooser>true</winDirChooser>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

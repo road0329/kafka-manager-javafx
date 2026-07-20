@@ -206,6 +206,7 @@ public class MainLayoutController {
             ThemeManager.register(scene);
             dialogStage.setScene(scene);
             dialogStage.initModality(javafx.stage.Modality.WINDOW_MODAL);
+            com.kafka.manager.MainApp.applyIcons(dialogStage);
 
             ClusterDialogController controller = loader.getController();
             controller.setDialogStage(dialogStage);
