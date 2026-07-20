@@ -1,0 +1,76 @@
+/* ============================================================
+   Kafka Manager - 深色主题（在 style.css 之后加载，覆盖颜色 token）
+   ============================================================ */
+
+.root {
+    -bg-page:    #1A1A1A;
+    -bg-surface: #252525;
+    -bg-hover:   #2E2E2E;
+    -bg-zebra:   #202020;
+
+    -border-light: #3A3A3A;
+    -border-lighter: #333333;
+
+    -text-primary:     #E4E7ED;
+    -text-regular:     #C9CDD4;
+    -text-secondary:   #A3A6AD;
+    -text-placeholder: #6B7280;
+
+    -sidebar-bg:     #141414;
+    -sidebar-active: #165DFF;
+    -sidebar-text:   #A3A6AD;
+    -sidebar-text-active: #FFFFFF;
+}
+
+/* 卡片/表格阴影在暗色下更收敛 */
+.card {
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.35), 8, 0, 0, 2);
+}
+.metric-card {
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 10, 0, 0, 2);
+}
+.metric-card:hover {
+    -fx-effect: dropshadow(gaussian, rgba(22,93,255,0.35), 14, 0, 0, 4);
+}
+
+/* 顶部工具栏在暗色下也用 surface 色 */
+.top-bar {
+    -fx-background-color: -bg-surface;
+    -fx-border-color: transparent transparent -border-lighter transparent;
+}
+
+/* TextArea content 底色 */
+.text-area .content {
+    -fx-background-color: -bg-surface;
+}
+
+/* 表格斑马纹变化 */
+.table-row-cell:odd { -fx-background-color: -bg-zebra; }
+
+/* 表头（浅色模式硬编码 #F5F7FA，需要在此覆盖） */
+.table-view .column-header-background {
+    -fx-background-color: #2A2A2A;
+}
+.table-view .column-header,
+.table-view .filler {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent #3A3A3A transparent transparent;
+}
+.table-view .column-header .label {
+    -fx-text-fill: #E4E7ED;
+}
+
+/* 表单里的 page-subtitle（左列标签）与 form-value（右列值） */
+.page-subtitle {
+    -fx-text-fill: #B4B8BF;   /* 比 -text-secondary 再亮一点，暗底更清晰 */
+}
+.form-value {
+    -fx-text-fill: #E4E7ED;
+}
+
+/* Toggle 选中态在暗色背景下要更亮 */
+.toggle-button:selected {
+    -fx-background-color: derive(-brand-primary, -20%);
+    -fx-text-fill: white;
+    -fx-border-color: -brand-primary;
+}

@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.Tab?>
+<?import javafx.scene.control.TabPane?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.SplitPane?>
+<?import javafx.scene.control.ProgressIndicator?>
+<?import javafx.geometry.Insets?>
+
+<BorderPane xmlns="http://javafx.com/javafx"
+            xmlns:fx="http://javafx.com/fxml"
+            fx:controller="com.kafka.manager.controller.ConsumerGroupsController"
+            styleClass="content-area">
+
+    <top>
+        <VBox spacing="12">
+            <padding><Insets top="16" right="20" bottom="8" left="20"/></padding>
+
+            <HBox spacing="10" alignment="CENTER_LEFT">
+                <Label text="%groups.title" styleClass="page-title"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <TextField fx:id="searchField" promptText="%groups.search_placeholder" prefWidth="200"/>
+                <Button fx:id="refreshBtn" text="%btn.refresh" onAction="#onRefresh"/>
+                <ProgressIndicator fx:id="loadingIndicator" prefWidth="18" prefHeight="18" visible="false"/>
+                <Label fx:id="statusLabel" styleClass="page-subtitle"/>
+            </HBox>
+
+            <HBox spacing="16">
+                <VBox styleClass="metric-card" alignment="CENTER_LEFT" spacing="6" HBox.hgrow="ALWAYS">
+                    <Label text="%groups.total" styleClass="metric-label"/>
+                    <Label fx:id="totalGroupsLabel" text="0" styleClass="metric-value,primary"/>
+                </VBox>
+                <VBox styleClass="metric-card" alignment="CENTER_LEFT" spacing="6" HBox.hgrow="ALWAYS">
+                    <Label text="%groups.active" styleClass="metric-label"/>
+                    <Label fx:id="activeGroupsLabel" text="0" styleClass="metric-value,success"/>
+                </VBox>
+                <VBox styleClass="metric-card" alignment="CENTER_LEFT" spacing="6" HBox.hgrow="ALWAYS">
+                    <Label text="%groups.total_lag" styleClass="metric-label"/>
+                    <Label fx:id="totalLagLabel" text="0" styleClass="metric-value,warning"/>
+                </VBox>
+            </HBox>
+        </VBox>
+    </top>
+
+    <center>
+        <SplitPane orientation="HORIZONTAL" dividerPositions="0.4">
+            <VBox spacing="6" style="-fx-padding: 8 12 12 20;">
+                <Label text="%groups.list" styleClass="form-value,bold"/>
+                <TableView fx:id="groupsTable" VBox.vgrow="ALWAYS" styleClass="compact-table">
+                    <columns>
+                        <TableColumn text="%groups.col_group_id" prefWidth="200"/>
+                        <TableColumn text="%groups.col_state" prefWidth="90"/>
+                        <TableColumn text="%groups.col_members" prefWidth="70"/>
+                        <TableColumn text="%groups.col_lag" prefWidth="90"/>
+                    </columns>
+                </TableView>
+            </VBox>
+
+            <VBox spacing="8" style="-fx-padding: 8 20 12 12;">
+                <Label text="%groups.detail" styleClass="form-value,bold"/>
+                <TabPane VBox.vgrow="ALWAYS">
+                    <Tab text="%groups.tab_overview" closable="false">
+                        <VBox spacing="10" style="-fx-padding: 15;">
+                            <GridPane hgap="12" vgap="10">
+                                <Label text="%groups.detail_group_id" GridPane.rowIndex="0" GridPane.columnIndex="0" styleClass="page-subtitle"/>
+                                <Label fx:id="detailGroupIdLabel" text="-" GridPane.rowIndex="0" GridPane.columnIndex="1" styleClass="form-value,bold"/>
+
+                                <Label text="%groups.detail_state" GridPane.rowIndex="1" GridPane.columnIndex="0" styleClass="page-subtitle"/>
+                                <Label fx:id="detailStateLabel" text="-" GridPane.rowIndex="1" GridPane.columnIndex="1" styleClass="form-value"/>
+
+                                <Label text="%groups.detail_protocol" GridPane.rowIndex="2" GridPane.columnIndex="0" styleClass="page-subtitle"/>
+                                <Label fx:id="detailProtocolLabel" text="-" GridPane.rowIndex="2" GridPane.columnIndex="1" styleClass="form-value"/>
+
+                                <Label text="%groups.detail_coordinator" GridPane.rowIndex="3" GridPane.columnIndex="0" styleClass="page-subtitle"/>
+                                <Label fx:id="detailCoordinatorLabel" text="-" GridPane.rowIndex="3" GridPane.columnIndex="1" styleClass="form-value"/>
+
+                                <Label text="%groups.detail_members" GridPane.rowIndex="4" GridPane.columnIndex="0" styleClass="page-subtitle"/>
+                                <Label fx:id="detailMembersLabel" text="-" GridPane.rowIndex="4" GridPane.columnIndex="1" styleClass="form-value"/>
+
+                                <Label text="%groups.detail_partitions" GridPane.rowIndex="5" GridPane.columnIndex="0" styleClass="page-subtitle"/>
+                                <Label fx:id="detailPartitionsLabel" text="-" GridPane.rowIndex="5" GridPane.columnIndex="1" styleClass="form-value"/>
+
+                                <Label text="%groups.detail_lag" GridPane.rowIndex="6" GridPane.columnIndex="0" styleClass="page-subtitle"/>
+                                <Label fx:id="detailLagLabel" text="-" GridPane.rowIndex="6" GridPane.columnIndex="1" styleClass="form-value"/>
+                            </GridPane>
+                        </VBox>
+                    </Tab>
+
+                    <Tab text="%groups.tab_members" closable="false">
+                        <TableView fx:id="membersTable" styleClass="compact-table">
+                            <columns>
+                                <TableColumn text="%groups.member_id" prefWidth="250"/>
+                                <TableColumn text="%groups.client_id" prefWidth="180"/>
+                                <TableColumn text="%groups.host" prefWidth="150"/>
+                                <TableColumn text="%groups.assigned_partitions" prefWidth="100"/>
+                            </columns>
+                        </TableView>
+                    </Tab>
+
+                    <Tab text="%groups.tab_offsets" closable="false">
+                        <TableView fx:id="offsetsTable" styleClass="compact-table">
+                            <columns>
+                                <TableColumn text="%groups.offset_topic" prefWidth="180"/>
+                                <TableColumn text="%groups.offset_partition" prefWidth="80"/>
+                                <TableColumn text="%groups.offset_start" prefWidth="100"/>
+                                <TableColumn text="%groups.offset_end" prefWidth="100"/>
+                                <TableColumn text="%groups.offset_current" prefWidth="100"/>
+                                <TableColumn text="%groups.offset_lag" prefWidth="100"/>
+                                <TableColumn text="%groups.offset_host" prefWidth="130"/>
+                                <TableColumn text="%groups.offset_client" prefWidth="150"/>
+                            </columns>
+                        </TableView>
+                    </Tab>
+                </TabPane>
+            </VBox>
+        </SplitPane>
+    </center>
+
+</BorderPane>

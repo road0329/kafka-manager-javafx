@@ -1,0 +1,28 @@
+# build
+target/
+*.class
+*.jar
+*.war
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.project
+.classpath
+nbproject/private/
+build/
+out/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# logs
+*.log
+
+# jpackage output
+dist/

@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ProgressIndicator?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.geometry.Insets?>
+
+<BorderPane xmlns="http://javafx.com/javafx"
+            xmlns:fx="http://javafx.com/fxml"
+            fx:controller="com.kafka.manager.controller.DashboardController"
+            styleClass="content-area">
+
+    <center>
+        <ScrollPane fitToWidth="true" style="-fx-background-color: transparent; -fx-background: transparent;">
+            <VBox spacing="16" styleClass="page-container">
+                <padding><Insets top="16" right="20" bottom="20" left="20"/></padding>
+
+                <HBox spacing="10" alignment="CENTER_LEFT">
+                    <Label text="%dashboard.title" styleClass="page-title"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Button fx:id="refreshBtn" text="%btn.refresh" onAction="#onRefresh"/>
+                    <ProgressIndicator fx:id="loadingIndicator" prefWidth="18" prefHeight="18" visible="false"/>
+                    <Label fx:id="statusLabel" styleClass="page-subtitle"/>
+                </HBox>
+
+                <HBox spacing="16">
+                    <VBox styleClass="metric-card" alignment="CENTER_LEFT" spacing="6" HBox.hgrow="ALWAYS">
+                        <HBox spacing="8" alignment="CENTER_LEFT">
+                            <Region fx:id="brokerIcon" prefWidth="18" prefHeight="18"/>
+                            <Label text="%dashboard.broker_count" styleClass="metric-label"/>
+                        </HBox>
+                        <Label fx:id="brokerCountLabel" text="0" styleClass="metric-value,primary"/>
+                    </VBox>
+                    <VBox styleClass="metric-card" alignment="CENTER_LEFT" spacing="6" HBox.hgrow="ALWAYS">
+                        <HBox spacing="8" alignment="CENTER_LEFT">
+                            <Region fx:id="topicIcon" prefWidth="18" prefHeight="18"/>
+                            <Label text="%dashboard.topic_count" styleClass="metric-label"/>
+                        </HBox>
+                        <Label fx:id="topicCountLabel" text="0" styleClass="metric-value,success"/>
+                    </VBox>
+                    <VBox styleClass="metric-card" alignment="CENTER_LEFT" spacing="6" HBox.hgrow="ALWAYS">
+                        <HBox spacing="8" alignment="CENTER_LEFT">
+                            <Region fx:id="groupIcon" prefWidth="18" prefHeight="18"/>
+                            <Label text="%dashboard.consumer_group_count" styleClass="metric-label"/>
+                        </HBox>
+                        <Label fx:id="consumerGroupCountLabel" text="0" styleClass="metric-value,info"/>
+                    </VBox>
+                    <VBox styleClass="metric-card" alignment="CENTER_LEFT" spacing="6" HBox.hgrow="ALWAYS">
+                        <HBox spacing="8" alignment="CENTER_LEFT">
+                            <Region fx:id="partitionIcon" prefWidth="18" prefHeight="18"/>
+                            <Label text="%dashboard.partition_count" styleClass="metric-label"/>
+                        </HBox>
+                        <Label fx:id="partitionCountLabel" text="0" styleClass="metric-value,warning"/>
+                    </VBox>
+                </HBox>
+
+                <VBox styleClass="card" spacing="12">
+                    <Label text="%dashboard.cluster_info" style="-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: -text-primary;"/>
+                    <GridPane hgap="12" vgap="10">
+                        <Label text="%dashboard.cluster_name" styleClass="page-subtitle" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+                        <Label fx:id="clusterNameLabel" text="-" GridPane.rowIndex="0" GridPane.columnIndex="1" style="-fx-font-weight: bold; -fx-text-fill: -text-primary;"/>
+
+                        <Label text="%dashboard.bootstrap_servers" styleClass="page-subtitle" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+                        <Label fx:id="bootstrapServersLabel" text="-" GridPane.rowIndex="1" GridPane.columnIndex="1" style="-fx-text-fill: -text-primary;"/>
+
+                        <Label text="%dashboard.security_protocol" styleClass="page-subtitle" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+                        <Label fx:id="securityProtocolLabel" text="-" GridPane.rowIndex="2" GridPane.columnIndex="1" style="-fx-text-fill: -text-primary;"/>
+
+                        <Label text="%dashboard.connection_status" styleClass="page-subtitle" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
+                        <HBox spacing="6" alignment="CENTER_LEFT" GridPane.rowIndex="3" GridPane.columnIndex="1">
+                            <Region fx:id="statusDot" styleClass="status-dot"/>
+                            <Label fx:id="connectionStatusLabel" text="-" style="-fx-text-fill: -text-primary;"/>
+                        </HBox>
+                    </GridPane>
+                </VBox>
+            </VBox>
+        </ScrollPane>
+    </center>
+
+</BorderPane>

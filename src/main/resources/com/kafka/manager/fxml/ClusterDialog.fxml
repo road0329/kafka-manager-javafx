@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.CheckBox?>
+<?import javafx.scene.control.Button?>
+
+<BorderPane xmlns="http://javafx.com/javafx"
+            xmlns:fx="http://javafx.com/fxml"
+            fx:controller="com.kafka.manager.controller.ClusterDialogController"
+            prefWidth="600" prefHeight="500">
+
+    <center>
+        <VBox spacing="15" style="-fx-padding: 20;">
+            <HBox spacing="10">
+                <Label text="%cluster.name" prefWidth="120"/>
+                <TextField fx:id="clusterNameField" prefWidth="400"/>
+            </HBox>
+
+            <HBox spacing="10">
+                <Label text="%cluster.host" prefWidth="120"/>
+                <TextField fx:id="bootstrapHostField" prefWidth="400"/>
+            </HBox>
+
+            <HBox spacing="10">
+                <Label text="%cluster.port" prefWidth="120"/>
+                <TextField fx:id="bootstrapPortField" text="9092" prefWidth="200"/>
+            </HBox>
+
+            <CheckBox fx:id="securityCheckBox" text="%cluster.security" onAction="#onSecurityChanged"/>
+
+            <VBox fx:id="securityConfigBox" spacing="10" visible="false" managed="false">
+                <HBox spacing="10">
+                    <Label text="%cluster.protocol" prefWidth="120"/>
+                    <ComboBox fx:id="protocolComboBox" prefWidth="200"/>
+                </HBox>
+
+                <HBox spacing="10">
+                    <Label text="%cluster.sasl_mechanism" prefWidth="120"/>
+                    <ComboBox fx:id="saslMechanismComboBox" prefWidth="200"/>
+                </HBox>
+
+                <HBox spacing="10">
+                    <Label text="%cluster.username" prefWidth="120"/>
+                    <TextField fx:id="usernameField" prefWidth="200"/>
+                </HBox>
+
+                <HBox spacing="10">
+                    <Label text="%cluster.password" prefWidth="120"/>
+                    <TextField fx:id="passwordField" prefWidth="200"/>
+                </HBox>
+            </VBox>
+
+            <CheckBox fx:id="clientIdCheckBox" text="%cluster.client_id" selected="true"/>
+            <HBox fx:id="clientIdBox" spacing="10">
+                <Label text="%cluster.client_id" prefWidth="120"/>
+                <TextField fx:id="clientIdField" text="kafka-manager" prefWidth="200"/>
+            </HBox>
+
+            <HBox spacing="10">
+                <Label text="%cluster.description" prefWidth="120"/>
+                <TextField fx:id="descriptionField" prefWidth="400"/>
+            </HBox>
+        </VBox>
+    </center>
+
+    <bottom>
+        <HBox spacing="10" alignment="CENTER_RIGHT" style="-fx-padding: 12 20 16 20;">
+            <Button fx:id="testButton" text="%cluster.test_connection" onAction="#onTestConnection"/>
+            <Button fx:id="cancelButton" text="%btn.cancel" onAction="#onCancel"/>
+            <Button fx:id="saveButton" text="%btn.save" styleClass="button,primary" onAction="#onSave"/>
+        </HBox>
+    </bottom>
+</BorderPane>

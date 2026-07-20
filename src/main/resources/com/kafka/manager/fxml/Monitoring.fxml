@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ProgressIndicator?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.geometry.Insets?>
+
+<BorderPane xmlns="http://javafx.com/javafx"
+            xmlns:fx="http://javafx.com/fxml"
+            fx:controller="com.kafka.manager.controller.MonitoringController"
+            styleClass="content-area">
+
+    <top>
+        <VBox spacing="12">
+            <padding><Insets top="16" right="20" bottom="8" left="20"/></padding>
+
+            <HBox spacing="10" alignment="CENTER_LEFT">
+                <Label text="%monitoring.title" styleClass="page-title"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Button fx:id="refreshBtn" text="%btn.refresh" onAction="#onRefresh"/>
+                <ProgressIndicator fx:id="loadingIndicator" prefWidth="18" prefHeight="18" visible="false"/>
+                <Label fx:id="statusLabel" styleClass="page-subtitle"/>
+            </HBox>
+
+            <HBox spacing="16">
+                <VBox styleClass="metric-card" alignment="CENTER_LEFT" spacing="6" HBox.hgrow="ALWAYS">
+                    <Label text="%dashboard.broker_count" styleClass="metric-label"/>
+                    <Label fx:id="brokerCountLabel" text="0" styleClass="metric-value,primary"/>
+                </VBox>
+                <VBox styleClass="metric-card" alignment="CENTER_LEFT" spacing="6" HBox.hgrow="ALWAYS">
+                    <Label text="%dashboard.topic_count" styleClass="metric-label"/>
+                    <Label fx:id="topicCountLabel" text="0" styleClass="metric-value,success"/>
+                </VBox>
+                <VBox styleClass="metric-card" alignment="CENTER_LEFT" spacing="6" HBox.hgrow="ALWAYS">
+                    <Label text="%dashboard.partition_count" styleClass="metric-label"/>
+                    <Label fx:id="partitionCountLabel" text="0" styleClass="metric-value,warning"/>
+                </VBox>
+                <VBox styleClass="metric-card" alignment="CENTER_LEFT" spacing="6" HBox.hgrow="ALWAYS">
+                    <Label text="%monitoring.total_messages" styleClass="metric-label"/>
+                    <Label fx:id="messageCountLabel" text="0" styleClass="metric-value,info"/>
+                </VBox>
+            </HBox>
+        </VBox>
+    </top>
+
+    <center>
+        <VBox spacing="10" style="-fx-padding: 8 20 20 20;">
+            <Label text="%monitoring.topic_distribution" style="-fx-font-size: 15px; -fx-font-weight: bold;" styleClass="form-value"/>
+            <TableView fx:id="topicStatsTable" VBox.vgrow="ALWAYS">
+                <columns>
+                    <TableColumn text="%monitoring.col_topic" prefWidth="300"/>
+                    <TableColumn text="%monitoring.col_partitions" prefWidth="100"/>
+                    <TableColumn text="%monitoring.col_messages" prefWidth="150"/>
+                </columns>
+            </TableView>
+        </VBox>
+    </center>
+
+</BorderPane>

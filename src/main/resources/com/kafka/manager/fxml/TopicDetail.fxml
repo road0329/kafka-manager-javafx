@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Tab?>
+<?import javafx.scene.control.TabPane?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.ProgressIndicator?>
+
+<BorderPane xmlns="http://javafx.com/javafx"
+            xmlns:fx="http://javafx.com/fxml"
+            fx:controller="com.kafka.manager.controller.TopicDetailController">
+
+    <top>
+        <VBox spacing="10" style="-fx-padding: 15;">
+            <HBox spacing="10" alignment="CENTER_LEFT">
+                <Label fx:id="topicNameLabel" style="-fx-font-size: 20px; -fx-font-weight: bold;"/>
+                <ProgressIndicator fx:id="loadingIndicator" prefWidth="20" prefHeight="20" visible="false"/>
+                <Label fx:id="statusLabel" style="-fx-text-fill: #8c8c8c;"/>
+            </HBox>
+        </VBox>
+    </top>
+
+    <center>
+        <TabPane fx:id="tabPane">
+            <Tab text="%topic_detail.messages" closable="false">
+                <VBox spacing="10" style="-fx-padding: 10;">
+                    <HBox spacing="10" alignment="CENTER_LEFT">
+                        <Label text="%messages.partition"/>
+                        <ComboBox fx:id="partitionComboBox" prefWidth="120"/>
+                        <Button text="Earliest" onAction="#onEarliest"/>
+                        <Button text="Newest" onAction="#onNewest"/>
+                        <Label text="Offset:"/>
+                        <TextField fx:id="offsetField" prefWidth="120"/>
+                        <Label text="%messages.count"/>
+                        <ComboBox fx:id="limitComboBox" prefWidth="100"/>
+                        <Button text="%topic_detail.load_messages" onAction="#onLoadMessages" styleClass="button,primary"/>
+                    </HBox>
+
+                    <TableView fx:id="messagesTable" VBox.vgrow="ALWAYS">
+                        <columns>
+                            <TableColumn text="Partition" prefWidth="80"/>
+                            <TableColumn text="Offset" prefWidth="100"/>
+                            <TableColumn text="Timestamp" prefWidth="180"/>
+                            <TableColumn text="%messages.key" prefWidth="150"/>
+                            <TableColumn text="Value" prefWidth="400"/>
+                            <TableColumn text="Size" prefWidth="80"/>
+                        </columns>
+                    </TableView>
+                </VBox>
+            </Tab>
+
+            <Tab text="%topic_detail.partitions" closable="false">
+                <VBox spacing="10" style="-fx-padding: 10;">
+                    <TableView fx:id="partitionsTable" VBox.vgrow="ALWAYS">
+                        <columns>
+                            <TableColumn text="%topic_detail.col_partition_id" prefWidth="100"/>
+                            <TableColumn text="%topic_detail.col_leader" prefWidth="100"/>
+                            <TableColumn text="%topic_detail.col_replicas" prefWidth="150"/>
+                            <TableColumn text="%topic_detail.col_isr" prefWidth="150"/>
+                            <TableColumn text="%topic_detail.col_start" prefWidth="120"/>
+                            <TableColumn text="%topic_detail.col_end" prefWidth="120"/>
+                            <TableColumn text="%topic_detail.col_messages" prefWidth="120"/>
+                        </columns>
+                    </TableView>
+                </VBox>
+            </Tab>
+
+            <Tab text="%topic_detail.configs" closable="false">
+                <VBox spacing="10" style="-fx-padding: 10;">
+                    <HBox spacing="10">
+                        <TextField fx:id="configSearchField" promptText="%topic_detail.search_config" prefWidth="200"/>
+                    </HBox>
+                    <TableView fx:id="configsTable" VBox.vgrow="ALWAYS">
+                        <columns>
+                            <TableColumn text="%topic_detail.col_config_name" prefWidth="300"/>
+                            <TableColumn text="%topic_detail.col_config_value" prefWidth="400"/>
+                            <TableColumn text="%topic_detail.col_config_source" prefWidth="150"/>
+                            <TableColumn text="%topic_detail.col_config_readonly" prefWidth="80"/>
+                        </columns>
+                    </TableView>
+                </VBox>
+            </Tab>
+        </TabPane>
+    </center>
+
+</BorderPane>

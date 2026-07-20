@@ -1,0 +1,532 @@
+/* ============================================================
+   Kafka Manager - 全局样式
+   基于 PRD 设计文档的色板 / 字号 / 间距 tokens
+   Primary #165DFF · Success #52C41A · Warning #FAAD14 · Error #FF4D4F
+   ============================================================ */
+
+.root {
+    -fx-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+                     "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
+                     "Helvetica Neue", Arial, sans-serif;
+    -fx-font-size: 14px;
+
+    /* 设计 token（供派生使用）*/
+    -brand-primary: #165DFF;
+    -brand-primary-hover: #4080FF;
+    -brand-primary-active: #0E42D2;
+    -brand-success: #52C41A;
+    -brand-warning: #FAAD14;
+    -brand-error:   #FF4D4F;
+    -brand-info:    #1890FF;
+
+    -bg-page:    #F5F7FA;
+    -bg-surface: #FFFFFF;
+    -bg-hover:   #F5F7FA;
+    -bg-zebra:   #FAFAFA;
+
+    -border-light: #E4E7ED;
+    -border-lighter: #EBEEF5;
+
+    -text-primary:     #303133;
+    -text-regular:     #606266;
+    -text-secondary:   #909399;
+    -text-placeholder: #C0C4CC;
+
+    -sidebar-bg:     #1D2733;
+    -sidebar-active: #165DFF;
+    -sidebar-text:   #C9CDD4;
+    -sidebar-text-active: #FFFFFF;
+}
+
+/* ============================================================
+   顶部工具栏
+   ============================================================ */
+.top-bar {
+    -fx-background-color: -bg-surface;
+    -fx-border-color: transparent transparent -border-light transparent;
+    -fx-border-width: 0 0 1 0;
+    -fx-padding: 8 20 8 20;
+    -fx-min-height: 56px;
+}
+
+.app-title {
+    -fx-text-fill: -text-primary;
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+}
+
+.app-subtitle {
+    -fx-text-fill: -text-secondary;
+    -fx-font-size: 12px;
+}
+
+/* ============================================================
+   侧边栏
+   ============================================================ */
+.sidebar {
+    -fx-background-color: -sidebar-bg;
+    -fx-padding: 12 8 12 8;
+    -fx-min-width: 180px;
+}
+
+.sidebar-title {
+    -fx-text-fill: #FFFFFF;
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-padding: 0 8 12 8;
+}
+
+.sidebar-button {
+    -fx-background-color: transparent;
+    -fx-background-radius: 6;
+    -fx-text-fill: -sidebar-text;
+    -fx-alignment: CENTER_LEFT;
+    -fx-padding: 8 12 8 12;
+    -fx-graphic-text-gap: 10;
+    -fx-cursor: hand;
+    -fx-font-size: 14px;
+}
+
+.sidebar-button:hover {
+    -fx-background-color: rgba(255,255,255,0.06);
+    -fx-text-fill: -sidebar-text-active;
+}
+
+.sidebar-button.selected {
+    -fx-background-color: -sidebar-active;
+    -fx-text-fill: -sidebar-text-active;
+    -fx-font-weight: bold;
+}
+
+.sidebar-button.selected .icon {
+    -fx-background-color: white;
+}
+
+.sidebar-button:hover .icon {
+    -fx-background-color: white;
+}
+
+/* ============================================================
+   内容区域
+   ============================================================ */
+.content-area {
+    -fx-background-color: -bg-page;
+}
+
+/* 页面通用容器 */
+.page-container {
+    -fx-padding: 16;
+    -fx-background-color: -bg-page;
+}
+
+.page-title {
+    -fx-font-size: 20px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -text-primary;
+}
+
+.page-subtitle {
+    -fx-font-size: 12px;
+    -fx-text-fill: -text-secondary;
+}
+
+/* 详情表单里成对显示的“值”label（跟随主题色） */
+.form-value {
+    -fx-text-fill: -text-primary;
+}
+.form-value.bold {
+    -fx-font-weight: bold;
+}
+
+/* ============================================================
+   卡片
+   ============================================================ */
+.card {
+    -fx-background-color: -bg-surface;
+    -fx-background-radius: 6;
+    -fx-border-color: -border-lighter;
+    -fx-border-radius: 6;
+    -fx-padding: 16;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.04), 8, 0, 0, 2);
+}
+
+.metric-card {
+    -fx-background-color: -bg-surface;
+    -fx-background-radius: 8;
+    -fx-border-color: -border-lighter;
+    -fx-border-radius: 8;
+    -fx-padding: 18 20 18 20;
+    -fx-min-width: 200px;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.05), 10, 0, 0, 2);
+}
+
+.metric-card:hover {
+    -fx-effect: dropshadow(gaussian, rgba(22,93,255,0.12), 14, 0, 0, 4);
+    -fx-border-color: derive(-brand-primary, 60%);
+}
+
+.metric-value {
+    -fx-font-size: 30px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -text-primary;
+}
+
+.metric-label {
+    -fx-font-size: 12px;
+    -fx-text-fill: -text-secondary;
+}
+
+.metric-value.primary { -fx-text-fill: -brand-primary; }
+.metric-value.success { -fx-text-fill: -brand-success; }
+.metric-value.warning { -fx-text-fill: -brand-warning; }
+.metric-value.info    { -fx-text-fill: -brand-info; }
+
+/* ============================================================
+   按钮
+   ============================================================ */
+.button {
+    -fx-background-color: -bg-surface;
+    -fx-background-radius: 4;
+    -fx-border-color: -border-light;
+    -fx-border-radius: 4;
+    -fx-text-fill: -text-regular;
+    -fx-padding: 5 14 5 14;
+    -fx-cursor: hand;
+    -fx-font-size: 13px;
+    -fx-graphic-text-gap: 6;
+}
+
+.button:hover {
+    -fx-border-color: -brand-primary;
+    -fx-text-fill: -brand-primary;
+}
+
+.button:pressed {
+    -fx-background-color: derive(-brand-primary, 90%);
+}
+
+.button:disabled {
+    -fx-opacity: 0.5;
+}
+
+/* 主按钮 */
+.button.primary,
+.btn-primary {
+    -fx-background-color: -brand-primary;
+    -fx-text-fill: white;
+    -fx-border-color: -brand-primary;
+    -fx-font-weight: bold;
+}
+
+.button.primary:hover,
+.btn-primary:hover {
+    -fx-background-color: -brand-primary-hover;
+    -fx-border-color: -brand-primary-hover;
+    -fx-text-fill: white;
+}
+
+.button.primary:pressed,
+.btn-primary:pressed {
+    -fx-background-color: -brand-primary-active;
+    -fx-border-color: -brand-primary-active;
+}
+
+/* Success / Warning / Danger */
+.btn-success {
+    -fx-background-color: -brand-success;
+    -fx-text-fill: white;
+    -fx-border-color: -brand-success;
+}
+.btn-success:hover { -fx-background-color: derive(-brand-success, 15%); }
+
+.btn-danger {
+    -fx-background-color: -brand-error;
+    -fx-text-fill: white;
+    -fx-border-color: -brand-error;
+}
+.btn-danger:hover { -fx-background-color: derive(-brand-error, 15%); }
+
+/* 幽灵/文字按钮 */
+.btn-ghost {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-text-fill: -brand-primary;
+}
+.btn-ghost:hover {
+    -fx-background-color: derive(-brand-primary, 92%);
+    -fx-border-color: transparent;
+}
+
+.btn-icon {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-padding: 4 6 4 6;
+    -fx-cursor: hand;
+}
+.btn-icon:hover {
+    -fx-background-color: -bg-hover;
+    -fx-background-radius: 4;
+}
+
+/* 仅图标按钮（正方形，无文字） */
+.btn-icon-only {
+    -fx-padding: 5 8 5 8;
+    -fx-min-width: 30px;
+    -fx-min-height: 28px;
+}
+
+/* ============================================================
+   输入 & 下拉
+   ============================================================ */
+.text-field, .password-field {
+    -fx-background-color: -bg-surface;
+    -fx-border-color: -border-light;
+    -fx-border-radius: 4;
+    -fx-background-radius: 4;
+    -fx-padding: 5 10 5 10;
+    -fx-prompt-text-fill: -text-placeholder;
+}
+
+.text-field:focused, .password-field:focused {
+    -fx-border-color: -brand-primary;
+}
+
+.text-area {
+    -fx-background-color: -bg-surface;
+    -fx-border-color: -border-light;
+    -fx-border-radius: 4;
+    -fx-background-radius: 4;
+}
+.text-area:focused { -fx-border-color: -brand-primary; }
+.text-area .content {
+    -fx-background-color: -bg-surface;
+    -fx-background-radius: 4;
+}
+
+.combo-box-base {
+    -fx-background-color: -bg-surface;
+    -fx-border-color: -border-light;
+    -fx-border-radius: 4;
+    -fx-background-radius: 4;
+    -fx-padding: 0;
+}
+.combo-box-base:focused { -fx-border-color: -brand-primary; }
+.combo-box .list-cell {
+    -fx-text-fill: -text-primary;
+    -fx-padding: 4 10 4 10;
+}
+
+/* CheckBox */
+.check-box .box {
+    -fx-background-color: -bg-surface;
+    -fx-border-color: -border-light;
+    -fx-border-radius: 2;
+    -fx-background-radius: 2;
+}
+.check-box:selected .box {
+    -fx-background-color: -brand-primary;
+    -fx-border-color: -brand-primary;
+}
+.check-box:selected .mark { -fx-background-color: white; }
+
+/* ============================================================
+   表格
+   ============================================================ */
+.table-view {
+    -fx-background-color: -bg-surface;
+    -fx-border-color: -border-lighter;
+    -fx-border-radius: 4;
+    -fx-background-radius: 4;
+    -fx-table-cell-border-color: transparent;
+}
+
+.table-view .column-header-background {
+    -fx-background-color: derive(-bg-page, -2%);
+    -fx-background-radius: 4 4 0 0;
+}
+
+.table-view .column-header,
+.table-view .filler {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent -border-lighter transparent transparent;
+    -fx-border-width: 0 1 1 0;
+    -fx-size: 40px;
+}
+
+.table-view .column-header .label {
+    -fx-text-fill: -text-primary;
+    -fx-font-weight: bold;
+    -fx-font-size: 13px;
+    -fx-alignment: CENTER_LEFT;
+    -fx-padding: 0 12 0 12;
+}
+
+.table-row-cell {
+    -fx-cell-size: 40px;
+    -fx-background-color: -bg-surface;
+    -fx-border-color: transparent transparent -border-lighter transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+.table-row-cell:odd {
+    -fx-background-color: -bg-zebra;
+}
+
+.table-row-cell:hover {
+    -fx-background-color: derive(-brand-primary, 92%);
+}
+
+.table-row-cell:selected {
+    -fx-background-color: derive(-brand-primary, 85%);
+    -fx-text-fill: -text-primary;
+}
+
+.table-row-cell:selected .table-cell {
+    -fx-text-fill: -text-primary;
+}
+
+.table-view .table-cell {
+    -fx-padding: 0 12 0 12;
+    -fx-text-fill: -text-regular;
+    -fx-alignment: CENTER_LEFT;
+}
+
+/* 紧凑表格（Topics/Messages 列表） */
+.compact-table .table-row-cell {
+    -fx-cell-size: 28px;
+}
+.compact-table .table-cell {
+    -fx-padding: 2 8 2 8;
+    -fx-font-size: 12px;
+}
+.compact-table .column-header,
+.compact-table .filler {
+    -fx-size: 28px;
+}
+.compact-table .column-header .label {
+    -fx-font-size: 12px;
+    -fx-padding: 0 8 0 8;
+}
+
+/* ============================================================
+   TabPane
+   ============================================================ */
+.tab-pane {
+    -fx-tab-min-height: 34px;
+    -fx-tab-max-height: 34px;
+}
+
+.tab-pane .tab-header-area {
+    -fx-padding: 0;
+}
+
+.tab-pane .tab-header-background {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent transparent -border-lighter transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+.tab {
+    -fx-background-color: transparent;
+    -fx-background-radius: 0;
+    -fx-padding: 6 16 6 16;
+}
+
+.tab:selected {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent transparent -brand-primary transparent;
+    -fx-border-width: 0 0 2 0;
+}
+
+.tab .tab-label {
+    -fx-text-fill: -text-regular;
+    -fx-font-size: 13px;
+}
+
+.tab:selected .tab-label {
+    -fx-text-fill: -brand-primary;
+    -fx-font-weight: bold;
+}
+
+.tab:hover .tab-label {
+    -fx-text-fill: -brand-primary;
+}
+
+/* ============================================================
+   SplitPane
+   ============================================================ */
+.split-pane {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+
+.split-pane > .split-pane-divider {
+    -fx-background-color: -border-lighter;
+    -fx-padding: 0 1 0 1;
+}
+
+/* ============================================================
+   Tag / Badge (状态标签)
+   ============================================================ */
+.tag {
+    -fx-padding: 1 8 1 8;
+    -fx-background-radius: 3;
+    -fx-border-radius: 3;
+    -fx-font-size: 11px;
+}
+
+.tag-success { -fx-background-color: #F6FFED; -fx-text-fill: #52C41A; -fx-border-color: #B7EB8F; }
+.tag-warning { -fx-background-color: #FFFBE6; -fx-text-fill: #FAAD14; -fx-border-color: #FFE58F; }
+.tag-error   { -fx-background-color: #FFF2F0; -fx-text-fill: #FF4D4F; -fx-border-color: #FFCCC7; }
+.tag-info    { -fx-background-color: #E6F4FF; -fx-text-fill: #1890FF; -fx-border-color: #91CAFF; }
+.tag-default { -fx-background-color: #FAFAFA; -fx-text-fill: #909399; -fx-border-color: #E4E7ED; }
+
+/* 状态点 */
+.status-dot {
+    -fx-min-width: 8; -fx-min-height: 8;
+    -fx-max-width: 8; -fx-max-height: 8;
+    -fx-background-radius: 4;
+    -fx-background-color: #C0C4CC;
+}
+.status-dot.ok    { -fx-background-color: -brand-success; }
+.status-dot.warn  { -fx-background-color: -brand-warning; }
+.status-dot.error { -fx-background-color: -brand-error; }
+.status-dot.info  { -fx-background-color: -brand-info; }
+
+/* ============================================================
+   工具条 (toolbar row)
+   ============================================================ */
+.toolbar {
+    -fx-background-color: -bg-surface;
+    -fx-padding: 8 12 8 12;
+    -fx-border-color: transparent transparent -border-lighter transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+/* ============================================================
+   ToggleButton (格式切换等)
+   ============================================================ */
+.toggle-button {
+    -fx-background-color: -bg-surface;
+    -fx-border-color: -border-light;
+    -fx-border-radius: 4;
+    -fx-background-radius: 4;
+    -fx-text-fill: -text-regular;
+    -fx-padding: 4 10 4 10;
+    -fx-font-size: 12px;
+    -fx-cursor: hand;
+}
+.toggle-button:selected {
+    -fx-background-color: derive(-brand-primary, 90%);
+    -fx-border-color: -brand-primary;
+    -fx-text-fill: -brand-primary;
+    -fx-font-weight: bold;
+}
+.toggle-button:hover { -fx-border-color: -brand-primary; }
+
+/* ============================================================
+   图标基础
+   ============================================================ */
+.icon {
+    -fx-background-color: -text-regular;
+}

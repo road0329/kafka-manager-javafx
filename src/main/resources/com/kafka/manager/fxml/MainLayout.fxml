@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Button?>
+
+<BorderPane xmlns="http://javafx.com/javafx"
+            xmlns:fx="http://javafx.com/fxml"
+            fx:controller="com.kafka.manager.controller.MainLayoutController">
+
+    <top>
+        <HBox styleClass="top-bar" alignment="CENTER_LEFT" spacing="12">
+            <Label text="%app.title" styleClass="app-title"/>
+            <Region prefWidth="20"/>
+            <Label text="%app.cluster" styleClass="app-subtitle"/>
+            <ComboBox fx:id="clusterComboBox" prefWidth="300"/>
+            <Button fx:id="addClusterButton" text="%btn.new" onAction="#onAddCluster" styleClass="button,primary"/>
+            <Button fx:id="editClusterButton" text="%btn.edit" onAction="#onEditCluster"/>
+            <Button fx:id="deleteClusterButton" text="%btn.delete" onAction="#onDeleteCluster" styleClass="button,btn-danger"/>
+            <Region HBox.hgrow="ALWAYS"/>
+        </HBox>
+    </top>
+
+    <left>
+        <VBox spacing="4" styleClass="sidebar" prefWidth="180">
+            <Label text="%nav.section" styleClass="sidebar-title"/>
+            <Button fx:id="navDashboard" text="%nav.dashboard" onAction="#onNavDashboard" styleClass="sidebar-button" maxWidth="Infinity"/>
+            <Button fx:id="navTopics" text="%nav.topics" onAction="#onNavTopics" styleClass="sidebar-button" maxWidth="Infinity"/>
+            <Button fx:id="navConsumerGroups" text="%nav.consumer_groups" onAction="#onNavConsumerGroups" styleClass="sidebar-button" maxWidth="Infinity"/>
+            <Button fx:id="navMessages" text="%nav.messages" onAction="#onNavMessages" styleClass="sidebar-button" maxWidth="Infinity"/>
+            <Button fx:id="navMonitoring" text="%nav.monitoring" onAction="#onNavMonitoring" styleClass="sidebar-button" maxWidth="Infinity"/>
+            <Region VBox.vgrow="ALWAYS"/>
+            <Button fx:id="navSettings" text="%nav.settings" onAction="#onNavSettings" styleClass="sidebar-button" maxWidth="Infinity"/>
+        </VBox>
+    </left>
+
+    <center>
+        <BorderPane fx:id="contentArea" styleClass="content-area"/>
+    </center>
+
+</BorderPane>
