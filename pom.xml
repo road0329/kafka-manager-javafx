@@ -18,6 +18,9 @@
         <maven.compiler.target>17</maven.compiler.target>
         <javafx.version>21.0.2</javafx.version>
         <kafka.clients.version>3.5.0</kafka.clients.version>
+        <!-- JavaFX 平台 classifier：在对应 profile 中覆盖 -->
+        <javafx.platform.classifier>mac-aarch64</javafx.platform.classifier>
+        <javafx.modules.dir>${project.build.directory}/javafx-modules</javafx.modules.dir>
     </properties>
 
     <dependencies>
@@ -26,11 +29,13 @@
             <groupId>org.openjfx</groupId>
             <artifactId>javafx-controls</artifactId>
             <version>${javafx.version}</version>
+            <classifier>${javafx.platform.classifier}</classifier>
         </dependency>
         <dependency>
             <groupId>org.openjfx</groupId>
             <artifactId>javafx-fxml</artifactId>
             <version>${javafx.version}</version>
+            <classifier>${javafx.platform.classifier}</classifier>
         </dependency>
 
         <!-- Kafka Clients (官方 Java 客户端，支持所有 SASL/SSL) -->
@@ -89,7 +94,16 @@
                             <goal>shade</goal>
                         </goals>
                         <configuration>
+                            <!-- 打包原生安装包时由 jlink 提供 JavaFX 模块，避免与 shaded jar 中的 JavaFX 类冲突 -->
+                            <artifactSet>
+                                <excludes>
+                                    <exclude>org.openjfx:javafx-*</exclude>
+                                </excludes>
+                            </artifactSet>
                             <transformers>
+                                <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
+                                    <mainClass>com.kafka.manager.MainApp</mainClass>
+                                </transformer>
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.AppendingTransformer">
                                     <resource>META-INF/spring.handlers</resource>
                                 </transformer>
@@ -105,9 +119,11 @@
             <!--
               jpackage 打包（原生安装包，含应用图标）
               使用命令：
-                mac:     mvn -Pmac-package     jpackage:jpackage
-                windows: mvn -Pwindows-package jpackage:jpackage
+                mac:     mvn -Pmac-package     clean package jpackage:jpackage
+                windows: mvn -Pwindows-package clean package jpackage:jpackage
               需要 JDK 17+ 提供 jpackage 命令。
+              JavaFX 模块通过 modulePaths + addModules 由 jlink 打进运行时镜像，
+              因此 shaded jar 中已排除 javafx-*，避免与模块路径冲突。
             -->
             <plugin>
                 <groupId>org.panteleyev</groupId>
@@ -124,15 +140,78 @@
                     <javaOptions>
                         <option>--enable-native-access=ALL-UNNAMED</option>
                     </javaOptions>
+                    <modulePaths>
+                        <modulePath>${javafx.modules.dir}</modulePath>
+                    </modulePaths>
+                    <addModules>
+                        <addModule>javafx.controls</addModule>
+                        <addModule>javafx.fxml</addModule>
+                    </addModules>
+                    <jLinkOptions>
+                        <jLinkOption>--strip-native-commands</jLinkOption>
+                        <jLinkOption>--strip-debug</jLinkOption>
+                        <jLinkOption>--no-man-pages</jLinkOption>
+                        <jLinkOption>--no-header-files</jLinkOption>
+                    </jLinkOptions>
                 </configuration>
+            </plugin>
+
+            <!-- 将 JavaFX 平台相关的模块化 jar 复制到统一目录，供 jlink 使用 -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-antrun-plugin</artifactId>
+                <version>3.1.0</version>
+                <executions>
+                    <execution>
+                        <phase>prepare-package</phase>
+                        <goals>
+                            <goal>run</goal>
+                        </goals>
+                        <configuration>
+                            <target>
+                                <mkdir dir="${javafx.modules.dir}"/>
+                                <copy todir="${javafx.modules.dir}" flatten="true">
+                                    <fileset dir="${settings.localRepository}/org/openjfx">
+                                        <include name="**/javafx-*-${javafx.version}-${javafx.platform.classifier}.jar"/>
+                                    </fileset>
+                                </copy>
+                            </target>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>
 
     <profiles>
-        <!-- macOS: 生成 .dmg 或 .app，图标使用 .icns -->
+        <!-- macOS Apple Silicon: 生成 .dmg 或 .app，图标使用 .icns -->
         <profile>
             <id>mac-package</id>
+            <properties>
+                <javafx.platform.classifier>mac-aarch64</javafx.platform.classifier>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.panteleyev</groupId>
+                        <artifactId>jpackage-maven-plugin</artifactId>
+                        <configuration>
+                            <type>DMG</type>
+                            <icon>packaging/app-icon.icns</icon>
+                            <macPackageIdentifier>com.kafka.manager</macPackageIdentifier>
+                            <macPackageName>Kafka Manager</macPackageName>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+
+        <!-- macOS Intel x64 -->
+        <profile>
+            <id>mac-x64-package</id>
+            <properties>
+                <javafx.platform.classifier>mac</javafx.platform.classifier>
+            </properties>
             <build>
                 <plugins>
                     <plugin>
@@ -152,6 +231,9 @@
         <!-- Windows: 生成 .exe 或 .msi，图标使用 .ico -->
         <profile>
             <id>windows-package</id>
+            <properties>
+                <javafx.platform.classifier>win</javafx.platform.classifier>
+            </properties>
             <build>
                 <plugins>
                     <plugin>

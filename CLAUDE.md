@@ -23,6 +23,23 @@ There is no test suite and no lint config; `mvn test` is a no-op.
 To run the shaded JAR standalone you must supply the JavaFX modules:
 `java --module-path $PATH_TO_FX --add-modules javafx.controls,javafx.fxml -jar target/kafka-manager-1.0.0.jar`
 
+### Native installers
+
+`pom.xml` uses `org.panteleyev:jpackage-maven-plugin`. JavaFX platform-specific modular JARs are copied to `target/javafx-modules` during `prepare-package` and passed to `jlink` via `--module-path` / `--add-modules`, so the runtime image includes the correct native libraries for each platform.
+
+```bash
+# macOS Apple Silicon (DMG)
+mvn -Pmac-package clean package jpackage:jpackage
+
+# macOS Intel x64 (DMG)
+mvn -Pmac-x64-package clean package jpackage:jpackage
+
+# Windows (EXE installer; run on a Windows machine with JDK 17+)
+mvn -Pwindows-package clean package jpackage:jpackage
+```
+
+Outputs land in `target/dist/` (e.g. `Kafka Manager-1.0.0.dmg`). Icons: `packaging/app-icon.icns` and `packaging/app-icon.ico`.
+
 ## Architecture
 
 Classic FXML/MVC JavaFX layout under `com.kafka.manager`:
