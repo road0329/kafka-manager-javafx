@@ -25,9 +25,13 @@ public class TopicDetailController implements ClusterAware {
     @FXML private Label statusLabel;
     @FXML private ProgressIndicator loadingIndicator;
 
-    @FXML private ComboBox<Integer> partitionComboBox;
+    @FXML private ComboBox<String> partitionComboBox;
     @FXML private TextField offsetField;
     @FXML private ComboBox<Integer> limitComboBox;
+
+    @FXML private ToggleGroup startModeGroup;
+    @FXML private ToggleButton modeEarliestBtn;
+    @FXML private ToggleButton modeNewestBtn;
 
     @FXML private TableView<KafkaMessage> messagesTable;
     @FXML private TableView<PartitionDetail> partitionsTable;
@@ -51,6 +55,13 @@ public class TopicDetailController implements ClusterAware {
         if (limitComboBox != null) {
             limitComboBox.setItems(FXCollections.observableArrayList(50, 100, 200, 500, 1000));
             limitComboBox.getSelectionModel().select(Integer.valueOf(100));
+        }
+
+        // 起始模式 ToggleGroup 保证至少一项选中
+        if (startModeGroup != null) {
+            startModeGroup.selectedToggleProperty().addListener((obs, old, sel) -> {
+                if (sel == null && old != null) old.setSelected(true);
+            });
         }
 
         // 消息表格
@@ -144,16 +155,16 @@ public class TopicDetailController implements ClusterAware {
                         if (details.getPartitionDetails() != null) {
                             partitions.addAll(details.getPartitionDetails());
 
-                            // 更新 partition 选择器
+                            // 更新 partition 选择器：第一项为"全部"
                             partitionComboBox.getItems().clear();
+                            partitionComboBox.getItems().add(I18n.t("messages.partition_all"));
                             for (PartitionDetail pd : details.getPartitionDetails()) {
-                                partitionComboBox.getItems().add(pd.getPartition());
+                                partitionComboBox.getItems().add(String.valueOf(pd.getPartition()));
                             }
                             if (!partitionComboBox.getItems().isEmpty()) {
                                 partitionComboBox.getSelectionModel().selectFirst();
-                                // 默认设置为最早的 offset
-                                PartitionDetail first = details.getPartitionDetails().get(0);
-                                if (offsetField != null) offsetField.setText(String.valueOf(first.getOffsetMin()));
+                                // 默认按 Earliest：offset 字段留空（消费所有分区时不使用）
+                                if (offsetField != null) offsetField.setText("");
                             }
                         }
 
@@ -175,10 +186,22 @@ public class TopicDetailController implements ClusterAware {
         }).start();
     }
 
+    /** 返回选中的分区号；返回 null 表示"全部" */
+    private Integer selectedPartition() {
+        String sel = partitionComboBox == null ? null : partitionComboBox.getValue();
+        if (sel == null || sel.equals(I18n.t("messages.partition_all"))) return null;
+        try { return Integer.parseInt(sel); } catch (NumberFormatException e) { return null; }
+    }
+
     @FXML
     private void onEarliest() {
-        Integer partition = partitionComboBox.getValue();
-        if (partition == null || topicDetails == null) return;
+        if (topicDetails == null) return;
+        Integer partition = selectedPartition();
+        if (partition == null) {
+            // "全部"模式下 offset 字段不使用
+            offsetField.setText("");
+            return;
+        }
         for (PartitionDetail pd : topicDetails.getPartitionDetails()) {
             if (pd.getPartition() == partition) {
                 offsetField.setText(String.valueOf(pd.getOffsetMin()));
@@ -189,9 +212,13 @@ public class TopicDetailController implements ClusterAware {
 
     @FXML
     private void onNewest() {
-        Integer partition = partitionComboBox.getValue();
         Integer limit = limitComboBox.getValue();
-        if (partition == null || topicDetails == null || limit == null) return;
+        if (topicDetails == null || limit == null) return;
+        Integer partition = selectedPartition();
+        if (partition == null) {
+            offsetField.setText("");
+            return;
+        }
         for (PartitionDetail pd : topicDetails.getPartitionDetails()) {
             if (pd.getPartition() == partition) {
                 long offset = Math.max(pd.getOffsetMin(), pd.getOffsetMax() - limit);
@@ -201,30 +228,59 @@ public class TopicDetailController implements ClusterAware {
         }
     }
 
+    private boolean isNewestMode() {
+        return startModeGroup != null && startModeGroup.getSelectedToggle() == modeNewestBtn;
+    }
+
     @FXML
     private void onLoadMessages() {
-        if (cluster == null || topicName == null) return;
+        if (cluster == null || topicName == null || topicDetails == null) return;
 
-        Integer partition = partitionComboBox.getValue();
+        Integer partition = selectedPartition();
         Integer limit = limitComboBox.getValue();
-        if (partition == null || limit == null) return;
+        if (limit == null) return;
 
-        long offset;
-        try {
-            offset = Long.parseLong(offsetField.getText().trim());
-        } catch (NumberFormatException e) {
-            offset = 0;
-        }
-
-        final long finalOffset = offset;
         Platform.runLater(() -> {
             if (loadingIndicator != null) loadingIndicator.setVisible(true);
             if (statusLabel != null) statusLabel.setText(I18n.t("messages.status_loading"));
         });
 
+        final boolean newest = isNewestMode();
+        // 单分区模式下从 offsetField 读起始 offset
+        final long singleOffset;
+        if (partition != null) {
+            long parsed;
+            try { parsed = Long.parseLong(offsetField.getText().trim()); }
+            catch (NumberFormatException e) { parsed = 0; }
+            singleOffset = parsed;
+        } else {
+            singleOffset = -1;
+        }
+
         new Thread(() -> {
             try {
-                List<KafkaMessage> result = kafkaService.consumeMessages(cluster, topicName, partition, finalOffset, limit);
+                java.util.List<KafkaMessage> merged = new java.util.ArrayList<>();
+                if (partition != null) {
+                    merged.addAll(kafkaService.consumeMessages(cluster, topicName, partition, singleOffset, limit));
+                } else {
+                    // 全部分区：每个分区各取一部分，最后合并
+                    java.util.List<PartitionDetail> pds = topicDetails.getPartitionDetails();
+                    int pn = Math.max(1, pds.size());
+                    int perPart = Math.max(1, (limit + pn - 1) / pn);
+                    for (PartitionDetail pd : pds) {
+                        long start = newest
+                            ? Math.max(pd.getOffsetMin(), pd.getOffsetMax() - perPart)
+                            : pd.getOffsetMin();
+                        merged.addAll(kafkaService.consumeMessages(cluster, topicName, pd.getPartition(), start, perPart));
+                    }
+                    // 按 partition/offset 排序，截到 limit
+                    merged.sort(java.util.Comparator
+                        .comparingInt(KafkaMessage::getPartition)
+                        .thenComparingLong(KafkaMessage::getOffset));
+                    if (merged.size() > limit) merged = merged.subList(0, limit);
+                }
+
+                final java.util.List<KafkaMessage> result = merged;
                 Platform.runLater(() -> {
                     messages.clear();
                     messages.addAll(result);

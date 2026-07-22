@@ -5,6 +5,8 @@
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ToggleButton?>
+<?import javafx.scene.control.ToggleGroup?>
 <?import javafx.scene.control.Tab?>
 <?import javafx.scene.control.TabPane?>
 <?import javafx.scene.control.TableView?>
@@ -34,8 +36,13 @@
                     <HBox spacing="10" alignment="CENTER_LEFT">
                         <Label text="%messages.partition"/>
                         <ComboBox fx:id="partitionComboBox" prefWidth="120"/>
-                        <Button text="Earliest" onAction="#onEarliest"/>
-                        <Button text="Newest" onAction="#onNewest"/>
+                        <fx:define>
+                            <ToggleGroup fx:id="startModeGroup"/>
+                        </fx:define>
+                        <ToggleButton fx:id="modeEarliestBtn" text="Earliest" toggleGroup="$startModeGroup"
+                                      selected="true" onAction="#onEarliest"/>
+                        <ToggleButton fx:id="modeNewestBtn" text="Newest" toggleGroup="$startModeGroup"
+                                      onAction="#onNewest"/>
                         <Label text="Offset:"/>
                         <TextField fx:id="offsetField" prefWidth="120"/>
                         <Label text="%messages.count"/>

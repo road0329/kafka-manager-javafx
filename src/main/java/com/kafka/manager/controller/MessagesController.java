@@ -37,7 +37,7 @@ import java.util.TimerTask;
  */
 public class MessagesController implements ClusterAware {
     @FXML private ComboBox<String> topicComboBox;
-    @FXML private ComboBox<Integer> partitionComboBox;
+    @FXML private ComboBox<String> partitionComboBox;
     @FXML private ComboBox<Integer> limitComboBox;
     @FXML private ToggleButton autoRefreshButton;
     @FXML private TableView<KafkaMessage> messagesTable;
@@ -194,8 +194,10 @@ public class MessagesController implements ClusterAware {
                 if (partitionComboBox != null) {
                     partitionComboBox.getItems().clear();
                     if (details != null && details.getPartitionDetails() != null) {
+                        // 第一项为"全部"
+                        partitionComboBox.getItems().add(I18n.t("messages.partition_all"));
                         for (PartitionDetail pd : details.getPartitionDetails()) {
-                            partitionComboBox.getItems().add(pd.getPartition());
+                            partitionComboBox.getItems().add(String.valueOf(pd.getPartition()));
                         }
                         if (!partitionComboBox.getItems().isEmpty()) {
                             partitionComboBox.getSelectionModel().selectFirst();
@@ -379,15 +381,22 @@ public class MessagesController implements ClusterAware {
         }
     }
 
+    /** 返回选中的分区号；返回 null 表示"全部" */
+    private Integer selectedPartition() {
+        String sel = partitionComboBox == null ? null : partitionComboBox.getValue();
+        if (sel == null || sel.equals(I18n.t("messages.partition_all"))) return null;
+        try { return Integer.parseInt(sel); } catch (NumberFormatException e) { return null; }
+    }
+
     @FXML
     private void onLoadMessages() {
         if (cluster == null) return;
 
         String topic = topicComboBox.getValue();
-        Integer partition = partitionComboBox.getValue();
+        Integer partition = selectedPartition();
         Integer limit = limitComboBox.getValue();
 
-        if (topic == null || partition == null || limit == null) {
+        if (topic == null || limit == null || partitionComboBox.getValue() == null) {
             showAlert(Alert.AlertType.WARNING, I18n.t("common.warning"), I18n.t("messages.warn_select"));
             return;
         }
@@ -406,22 +415,53 @@ public class MessagesController implements ClusterAware {
         });
 
         final String topicFinal = topic;
-        final int partitionFinal = partition;
+        final Integer partitionFinal = partition;
         final int limitFinal = limit;
 
         new Thread(() -> {
             try {
-                long offset = resolveStartOffset(topicFinal, partitionFinal, limitFinal);
-                if (offset < 0) {
-                    Platform.runLater(() -> {
-                        if (loadingIndicator != null) loadingIndicator.setVisible(false);
-                        if (statusLabel != null) statusLabel.setText(I18n.t("messages.status_no_match"));
-                        messages.clear();
-                        adjustKeyColumnWidth();
-                    });
-                    return;
+                java.util.List<KafkaMessage> merged = new java.util.ArrayList<>();
+                long displayOffset = -1;
+
+                if (partitionFinal != null) {
+                    long offset = resolveStartOffset(topicFinal, partitionFinal, limitFinal);
+                    if (offset < 0) {
+                        Platform.runLater(() -> {
+                            if (loadingIndicator != null) loadingIndicator.setVisible(false);
+                            if (statusLabel != null) statusLabel.setText(I18n.t("messages.status_no_match"));
+                            messages.clear();
+                            adjustKeyColumnWidth();
+                        });
+                        return;
+                    }
+                    displayOffset = offset;
+                    merged.addAll(kafkaService.consumeMessages(cluster, topicFinal, partitionFinal, offset, limitFinal));
+                } else {
+                    // 全部分区：每个分区各取一部分
+                    if (currentTopicDetails == null || currentTopicDetails.getPartitionDetails() == null
+                        || currentTopicDetails.getPartitionDetails().isEmpty()) {
+                        Platform.runLater(() -> {
+                            if (loadingIndicator != null) loadingIndicator.setVisible(false);
+                            if (statusLabel != null) statusLabel.setText(I18n.t("messages.status_no_match"));
+                        });
+                        return;
+                    }
+                    java.util.List<PartitionDetail> pds = currentTopicDetails.getPartitionDetails();
+                    int pn = pds.size();
+                    int perPart = Math.max(1, (limitFinal + pn - 1) / pn);
+                    for (PartitionDetail pd : pds) {
+                        long start = resolveStartOffset(topicFinal, pd.getPartition(), perPart);
+                        if (start < 0) continue;
+                        merged.addAll(kafkaService.consumeMessages(cluster, topicFinal, pd.getPartition(), start, perPart));
+                    }
+                    merged.sort(java.util.Comparator
+                        .comparingInt(KafkaMessage::getPartition)
+                        .thenComparingLong(KafkaMessage::getOffset));
+                    if (merged.size() > limitFinal) merged = merged.subList(0, limitFinal);
                 }
-                List<KafkaMessage> result = kafkaService.consumeMessages(cluster, topicFinal, partitionFinal, offset, limitFinal);
+
+                final java.util.List<KafkaMessage> result = merged;
+                final long shownOffset = displayOffset;
                 Platform.runLater(() -> {
                     messages.clear();
                     messages.addAll(result);
@@ -429,7 +469,8 @@ public class MessagesController implements ClusterAware {
                     if (loadingIndicator != null) loadingIndicator.setVisible(false);
                     if (statusLabel != null) statusLabel.setText(
                         MessageFormat.format(I18n.t("messages.status_loaded"),
-                            String.valueOf(result.size()), String.valueOf(offset)));
+                            String.valueOf(result.size()),
+                            shownOffset >= 0 ? String.valueOf(shownOffset) : "-"));
                 });
             } catch (Exception e) {
                 e.printStackTrace();
