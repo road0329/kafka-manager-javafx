@@ -53,6 +53,8 @@ public class MessagesController implements ClusterAware {
     @FXML private ToggleButton modeNewestBtn;
     @FXML private ToggleButton modeTimeBtn;
     @FXML private ToggleButton modeOffsetBtn;
+    @FXML private Label timeValueLabel;
+    @FXML private Label offsetValueLabel;
     @FXML private Label filterInfoLabel;
 
     // 详情面板
@@ -319,6 +321,21 @@ public class MessagesController implements ClusterAware {
     }
 
     private void updateFilterInfo() {
+        // 时间/Offset 按钮右侧的即时值提示
+        if (timeValueLabel != null) {
+            if (pickedTimestamp > 0) {
+                String ts = java.time.Instant.ofEpochMilli(pickedTimestamp)
+                    .atZone(java.time.ZoneId.systemDefault())
+                    .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+                timeValueLabel.setText(ts);
+            } else {
+                timeValueLabel.setText("");
+            }
+        }
+        if (offsetValueLabel != null) {
+            offsetValueLabel.setText(pickedOffset >= 0 ? String.valueOf(pickedOffset) : "");
+        }
+
         if (filterInfoLabel == null) return;
         String info;
         switch (startMode) {
