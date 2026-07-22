@@ -388,36 +388,39 @@ public class KafkaService {
     public List<KafkaMessage> consumeMessages(Cluster cluster, String topicName, int partition, long offset, int limit) {
         List<KafkaMessage> messages = new ArrayList<>();
 
-        try {
-            KafkaConsumer<String, String> consumer = getOrCreateConsumer(cluster);
-            TopicPartition tp = new TopicPartition(topicName, partition);
-            consumer.assign(Collections.singletonList(tp));
-            consumer.seek(tp, offset);
+        KafkaConsumer<String, String> consumer = getOrCreateConsumer(cluster);
+        // KafkaConsumer 非线程安全，串行化对同一 consumer 的访问
+        synchronized (consumer) {
+            try {
+                TopicPartition tp = new TopicPartition(topicName, partition);
+                consumer.assign(Collections.singletonList(tp));
+                consumer.seek(tp, offset);
 
-            long deadline = System.currentTimeMillis() + 60_000;
-            boolean firstPoll = true;
-            while (messages.size() < limit && System.currentTimeMillis() < deadline) {
-                ConsumerRecords<String, String> records = consumer.poll(Duration.ofMillis(firstPoll ? 30_000 : 3000));
-                firstPoll = false;
-                if (records.isEmpty()) {
-                    if (messages.isEmpty() && System.currentTimeMillis() < deadline) continue;
-                    break;
+                long deadline = System.currentTimeMillis() + 60_000;
+                boolean firstPoll = true;
+                while (messages.size() < limit && System.currentTimeMillis() < deadline) {
+                    ConsumerRecords<String, String> records = consumer.poll(Duration.ofMillis(firstPoll ? 30_000 : 3000));
+                    firstPoll = false;
+                    if (records.isEmpty()) {
+                        if (messages.isEmpty() && System.currentTimeMillis() < deadline) continue;
+                        break;
+                    }
+                    for (ConsumerRecord<String, String> record : records) {
+                        if (messages.size() >= limit) break;
+                        messages.add(new KafkaMessage(
+                            record.offset(),
+                            record.partition(),
+                            String.valueOf(record.timestamp()),
+                            record.key(),
+                            record.value(),
+                            record.serializedValueSize()
+                        ));
+                    }
                 }
-                for (ConsumerRecord<String, String> record : records) {
-                    if (messages.size() >= limit) break;
-                    messages.add(new KafkaMessage(
-                        record.offset(),
-                        record.partition(),
-                        String.valueOf(record.timestamp()),
-                        record.key(),
-                        record.value(),
-                        record.serializedValueSize()
-                    ));
-                }
+            } catch (Exception e) {
+                invalidateConsumer(cluster.getId());
+                logger.error("消费消息失败: {}", e.getMessage(), e);
             }
-        } catch (Exception e) {
-            invalidateConsumer(cluster.getId());
-            logger.error("消费消息失败: {}", e.getMessage(), e);
         }
 
         return messages;
