@@ -51,10 +51,10 @@
                         <ToggleButton fx:id="modeNewestBtn" text="Newest" toggleGroup="$startModeGroup"
                                       onAction="#onModeChanged"/>
                         <ToggleButton fx:id="modeTimeBtn" text="%messages.time_pick" toggleGroup="$startModeGroup"
-                                      onAction="#onPickTime"/>
+                                      minWidth="72" onAction="#onPickTime"/>
                         <Label fx:id="timeValueLabel" styleClass="page-subtitle"/>
                         <ToggleButton fx:id="modeOffsetBtn" text="%messages.offset_pick" toggleGroup="$startModeGroup"
-                                      onAction="#onPickOffset"/>
+                                      minWidth="80" onAction="#onPickOffset"/>
                         <Label fx:id="offsetValueLabel" styleClass="page-subtitle"/>
                         <Label text="%messages.count"/>
                         <ComboBox fx:id="limitComboBox" prefWidth="80"/>
