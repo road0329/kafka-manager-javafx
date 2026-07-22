@@ -44,7 +44,7 @@ public class TopicsController implements ClusterAware {
     private final ObservableList<TopicSummary> allTopics = FXCollections.observableArrayList();
     private FilteredList<TopicSummary> filteredTopics;
     private Cluster cluster;
-    private final KafkaService kafkaService = new KafkaService();
+    private final KafkaService kafkaService = KafkaService.getInstance();
 
     // 右侧详情视图，复用同一实例避免频繁重载
     private Node detailView;

@@ -147,7 +147,7 @@ public class ClusterDialogController {
                     System.out.println("username: " + testCluster.getSaslUsername());
                 }
 
-                KafkaService service = new KafkaService();
+                KafkaService service = KafkaService.getInstance();
                 String errorMsg = service.testConnectionDetail(testCluster);
 
                 javafx.application.Platform.runLater(() -> {

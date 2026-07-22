@@ -81,7 +81,7 @@ public class MessagesController implements ClusterAware {
     private boolean autoRefresh = false;
     private Timer autoRefreshTimer;
     private KafkaMessage currentMessage;
-    private final KafkaService kafkaService = new KafkaService();
+    private final KafkaService kafkaService = KafkaService.getInstance();
     private final ObjectMapper jsonMapper = new ObjectMapper();
 
     // 起始模式：EARLIEST / NEWEST / TIME / OFFSET

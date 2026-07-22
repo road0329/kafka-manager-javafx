@@ -1,7 +1,6 @@
 package com.kafka.manager.controller;
 
 import com.kafka.manager.model.Cluster;
-import com.kafka.manager.model.ConsumerGroup;
 import com.kafka.manager.model.TopicSummary;
 import com.kafka.manager.service.KafkaService;
 import com.kafka.manager.ui.IconFactory;
@@ -37,7 +36,7 @@ public class DashboardController implements ClusterAware {
     @FXML private Region statusDot;
 
     private Cluster cluster;
-    private final KafkaService kafkaService = new KafkaService();
+    private final KafkaService kafkaService = KafkaService.getInstance();
 
     @FXML
     public void initialize() {
@@ -85,6 +84,7 @@ public class DashboardController implements ClusterAware {
     @FXML
     private void onRefresh() {
         if (cluster != null) {
+            kafkaService.invalidateDashboardCache(cluster.getId());
             loadStatistics();
         }
     }
@@ -92,80 +92,54 @@ public class DashboardController implements ClusterAware {
     private void loadStatistics() {
         if (cluster == null) return;
 
+        KafkaService.DashboardData cached = kafkaService.getCachedDashboardData(cluster.getId());
+        if (cached != null) {
+            updateUI(null, cached.topics, cached.totalPartitions, cached.brokerCount, cached.consumerGroupCount);
+            return;
+        }
+
         Platform.runLater(() -> {
             if (loadingIndicator != null) loadingIndicator.setVisible(true);
-            if (statusLabel != null) statusLabel.setText(I18n.t("common.loading"));
+            if (statusLabel != null) statusLabel.setText("首次连接需要建立安全通道，请耐心等待...");
+            if (connectionStatusLabel != null) {
+                connectionStatusLabel.setText(I18n.t("dashboard.checking"));
+                connectionStatusLabel.setStyle("-fx-text-fill: #FAAD14; -fx-font-weight: bold;");
+            }
         });
 
-        new Thread(() -> {
-            try {
-                // 1. 测试连接
-                String connectError = kafkaService.testConnectionDetail(cluster);
-
-                // 2. 获取 Topics / Brokers / ConsumerGroups
-                List<TopicSummary> topics = null;
-                int totalPartitions = 0;
-                int brokerCount = 0;
-                int consumerGroupCount = 0;
-                if (connectError == null) {
-                    topics = kafkaService.listTopics(cluster);
-                    for (TopicSummary t : topics) {
-                        totalPartitions += t.getPartitions();
-                    }
-                    brokerCount = kafkaService.getBrokerCount(cluster);
-                    List<ConsumerGroup> groups = kafkaService.listConsumerGroups(cluster);
-                    consumerGroupCount = groups != null ? groups.size() : 0;
-                }
-
-                final String finalConnectError = connectError;
-                final List<TopicSummary> finalTopics = topics;
-                final int finalTotalPartitions = totalPartitions;
-                final int finalBrokerCount = brokerCount;
-                final int finalConsumerGroupCount = consumerGroupCount;
-
-                Platform.runLater(() -> {
-                    if (finalConnectError == null) {
-                        // 连接成功
-                        if (connectionStatusLabel != null) {
-                            connectionStatusLabel.setText(I18n.t("dashboard.connected"));
-                            connectionStatusLabel.setStyle("-fx-text-fill: #52C41A; -fx-font-weight: bold;");
-                        }
-                        setStatusDot("ok");
-
-                        if (topicCountLabel != null && finalTopics != null) {
-                            topicCountLabel.setText(String.valueOf(finalTopics.size()));
-                        }
-                        if (partitionCountLabel != null) {
-                            partitionCountLabel.setText(String.valueOf(finalTotalPartitions));
-                        }
-                        if (brokerCountLabel != null) {
-                            brokerCountLabel.setText(String.valueOf(finalBrokerCount));
-                        }
-                        if (consumerGroupCountLabel != null) {
-                            consumerGroupCountLabel.setText(String.valueOf(finalConsumerGroupCount));
-                        }
-
-                        if (statusLabel != null) statusLabel.setText(I18n.t("common.done"));
-                    } else {
-                        // 连接失败
-                        if (connectionStatusLabel != null) {
-                            connectionStatusLabel.setText(I18n.t("dashboard.connect_failed"));
-                            connectionStatusLabel.setStyle("-fx-text-fill: #FF4D4F; -fx-font-weight: bold;");
-                        }
-                        setStatusDot("error");
-                        if (statusLabel != null) statusLabel.setText(I18n.t("dashboard.connect_failed") + ": " + finalConnectError);
-                    }
-
-                    if (loadingIndicator != null) loadingIndicator.setVisible(false);
-                });
-            } catch (Exception e) {
-                e.printStackTrace();
-                Platform.runLater(() -> {
-                    if (statusLabel != null) statusLabel.setText(I18n.t("common.failed") + ": " + e.getMessage());
-                    if (loadingIndicator != null) loadingIndicator.setVisible(false);
-                });
+        kafkaService.getDashboardDataAsync(cluster).whenComplete((data, err) -> {
+            if (data != null) {
+                updateUI(null, data.topics, data.totalPartitions, data.brokerCount, data.consumerGroupCount);
+            } else {
+                String msg = err != null ? err.getMessage() : "Unknown error";
+                updateUI(msg, null, 0, 0, 0);
             }
-        }).start();
+        });
+    }
+
+    private void updateUI(String connectError, List<TopicSummary> topics, int totalPartitions, int brokerCount, int consumerGroupCount) {
+        Platform.runLater(() -> {
+            if (connectError == null) {
+                if (connectionStatusLabel != null) {
+                    connectionStatusLabel.setText(I18n.t("dashboard.connected"));
+                    connectionStatusLabel.setStyle("-fx-text-fill: #52C41A; -fx-font-weight: bold;");
+                }
+                setStatusDot("ok");
+                if (topicCountLabel != null && topics != null) topicCountLabel.setText(String.valueOf(topics.size()));
+                if (partitionCountLabel != null) partitionCountLabel.setText(String.valueOf(totalPartitions));
+                if (brokerCountLabel != null) brokerCountLabel.setText(String.valueOf(brokerCount));
+                if (consumerGroupCountLabel != null) consumerGroupCountLabel.setText(String.valueOf(consumerGroupCount));
+                if (statusLabel != null) statusLabel.setText(I18n.t("common.done"));
+            } else {
+                if (connectionStatusLabel != null) {
+                    connectionStatusLabel.setText(I18n.t("dashboard.connect_failed"));
+                    connectionStatusLabel.setStyle("-fx-text-fill: #FF4D4F; -fx-font-weight: bold;");
+                }
+                setStatusDot("error");
+                if (statusLabel != null) statusLabel.setText(I18n.t("dashboard.connect_failed") + ": " + connectError);
+            }
+            if (loadingIndicator != null) loadingIndicator.setVisible(false);
+        });
     }
 
     private void resetDashboard() {

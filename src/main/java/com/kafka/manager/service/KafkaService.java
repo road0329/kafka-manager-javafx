@@ -21,25 +21,221 @@ import org.slf4j.LoggerFactory;
 
 import java.time.Duration;
 import java.util.*;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.*;
 
-/**
- * Kafka 服务层 - 使用 Apache Kafka 官方 Java 客户端
- */
 public class KafkaService {
     private static final Logger logger = LoggerFactory.getLogger(KafkaService.class);
-    private static final int TIMEOUT_SECONDS = 15;
+    private static final int TIMEOUT_SECONDS = 35;
+    private static final KafkaService INSTANCE = new KafkaService();
 
-    /**
-     * 测试连接
-     */
+    public static KafkaService getInstance() {
+        return INSTANCE;
+    }
+
+    private final ConcurrentHashMap<String, AdminClient> clientCache = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, DashboardData> dashboardCache = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, CompletableFuture<DashboardData>> inflightRequests = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, KafkaConsumer<String, String>> consumerCache = new ConcurrentHashMap<>();
+
+    public static class DashboardData {
+        public final int brokerCount;
+        public final List<TopicSummary> topics;
+        public final int consumerGroupCount;
+        public final int totalPartitions;
+        public final long timestamp;
+
+        public DashboardData(int brokerCount, List<TopicSummary> topics, int consumerGroupCount) {
+            this.brokerCount = brokerCount;
+            this.topics = topics;
+            this.consumerGroupCount = consumerGroupCount;
+            int partitions = 0;
+            for (TopicSummary t : topics) partitions += t.getPartitions();
+            this.totalPartitions = partitions;
+            this.timestamp = System.currentTimeMillis();
+        }
+
+        public boolean isExpired() {
+            return System.currentTimeMillis() - timestamp > 60_000;
+        }
+    }
+
+    public synchronized AdminClient getOrCreateAdminClient(Cluster cluster) {
+        String key = cluster.getId();
+        AdminClient cached = clientCache.get(key);
+        if (cached != null) {
+            return cached;
+        }
+        AdminClient client = createAdminClient(cluster);
+        clientCache.put(key, client);
+        return client;
+    }
+
+    public synchronized void closeClient(String clusterId) {
+        AdminClient client = clientCache.remove(clusterId);
+        if (client != null) {
+            try { client.close(Duration.ofSeconds(5)); } catch (Exception ignored) {}
+        }
+    }
+
+    public synchronized void closeAllClients() {
+        for (Map.Entry<String, AdminClient> entry : clientCache.entrySet()) {
+            try { entry.getValue().close(Duration.ofSeconds(5)); } catch (Exception ignored) {}
+        }
+        clientCache.clear();
+        for (Map.Entry<String, KafkaConsumer<String, String>> entry : consumerCache.entrySet()) {
+            try { entry.getValue().close(Duration.ofSeconds(5)); } catch (Exception ignored) {}
+        }
+        consumerCache.clear();
+    }
+
+    public void preconnect(Cluster cluster) {
+        String key = cluster.getId();
+        CompletableFuture<DashboardData> future = new CompletableFuture<>();
+        inflightRequests.put(key, future);
+
+        Thread t = new Thread(() -> {
+            try {
+                logger.info("预连接集群: {}", cluster.getName());
+                AdminClient client = getOrCreateAdminClient(cluster);
+                Collection<Node> nodes = client.describeCluster().nodes().get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+                logger.info("预连接成功: {}，{} 个 Broker", cluster.getName(), nodes.size());
+
+                Set<String> topicNames = client.listTopics().names().get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+                Set<String> userTopics = new HashSet<>();
+                for (String name : topicNames) {
+                    if (!name.startsWith("__")) userTopics.add(name);
+                }
+                List<TopicSummary> topics = new ArrayList<>();
+                if (!userTopics.isEmpty()) {
+                    Map<String, TopicDescription> descriptions =
+                        client.describeTopics(userTopics).allTopicNames().get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+                    for (Map.Entry<String, TopicDescription> entry : descriptions.entrySet()) {
+                        topics.add(new TopicSummary(entry.getKey(), entry.getValue().partitions().size(), 0));
+                    }
+                    topics.sort(Comparator.comparing(TopicSummary::getName));
+                }
+
+                int groupCount = 0;
+                try {
+                    Collection<ConsumerGroupListing> listings =
+                        client.listConsumerGroups().all().get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+                    groupCount = listings.size();
+                } catch (Exception ignored) {}
+
+                DashboardData data = new DashboardData(nodes.size(), topics, groupCount);
+                dashboardCache.put(key, data);
+                future.complete(data);
+                logger.info("预取数据完成: {} topics, {} groups", topics.size(), groupCount);
+            } catch (Exception e) {
+                invalidateClient(key);
+                future.completeExceptionally(e);
+                logger.warn("预连接失败: {} - {}", cluster.getName(), e.getMessage());
+            } finally {
+                inflightRequests.remove(key);
+            }
+        }, "kafka-preconnect-" + cluster.getName());
+        t.setDaemon(true);
+        t.start();
+    }
+
+    public CompletableFuture<DashboardData> getDashboardDataAsync(Cluster cluster) {
+        String key = cluster.getId();
+
+        DashboardData cached = dashboardCache.get(key);
+        if (cached != null && !cached.isExpired()) {
+            return CompletableFuture.completedFuture(cached);
+        }
+
+        CompletableFuture<DashboardData> inflight = inflightRequests.get(key);
+        if (inflight != null) {
+            return inflight;
+        }
+
+        CompletableFuture<DashboardData> future = new CompletableFuture<>();
+        inflightRequests.put(key, future);
+        Thread t = new Thread(() -> {
+            try {
+                DashboardData data = fetchDashboardData(cluster);
+                if (data != null) {
+                    future.complete(data);
+                } else {
+                    future.completeExceptionally(new RuntimeException("fetch failed"));
+                }
+            } catch (Exception e) {
+                future.completeExceptionally(e);
+            } finally {
+                inflightRequests.remove(key);
+            }
+        }, "kafka-fetch-" + cluster.getName());
+        t.setDaemon(true);
+        t.start();
+        return future;
+    }
+
+    public DashboardData getCachedDashboardData(String clusterId) {
+        DashboardData data = dashboardCache.get(clusterId);
+        if (data != null && !data.isExpired()) {
+            return data;
+        }
+        return null;
+    }
+
+    public void invalidateDashboardCache(String clusterId) {
+        dashboardCache.remove(clusterId);
+    }
+
+    public DashboardData fetchDashboardData(Cluster cluster) {
+        try {
+            AdminClient adminClient = getOrCreateAdminClient(cluster);
+            Collection<Node> nodes = adminClient.describeCluster().nodes().get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+
+            Set<String> topicNames = adminClient.listTopics().names().get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            Set<String> userTopics = new HashSet<>();
+            for (String name : topicNames) {
+                if (!name.startsWith("__")) userTopics.add(name);
+            }
+            List<TopicSummary> topics = new ArrayList<>();
+            if (!userTopics.isEmpty()) {
+                Map<String, TopicDescription> descriptions =
+                    adminClient.describeTopics(userTopics).allTopicNames().get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+                for (Map.Entry<String, TopicDescription> entry : descriptions.entrySet()) {
+                    topics.add(new TopicSummary(entry.getKey(), entry.getValue().partitions().size(), 0));
+                }
+                topics.sort(Comparator.comparing(TopicSummary::getName));
+            }
+
+            int groupCount = 0;
+            try {
+                Collection<ConsumerGroupListing> listings =
+                    adminClient.listConsumerGroups().all().get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+                groupCount = listings.size();
+            } catch (Exception ignored) {}
+
+            DashboardData data = new DashboardData(nodes.size(), topics, groupCount);
+            dashboardCache.put(cluster.getId(), data);
+            return data;
+        } catch (Exception e) {
+            invalidateClient(cluster.getId());
+            logger.error("获取 Dashboard 数据失败: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    private synchronized void invalidateClient(String clusterId) {
+        AdminClient client = clientCache.remove(clusterId);
+        if (client != null) {
+            try { client.close(Duration.ofSeconds(2)); } catch (Exception ignored) {}
+        }
+    }
+
     public String testConnectionDetail(Cluster cluster) {
-        try (AdminClient adminClient = createAdminClient(cluster)) {
+        try {
+            AdminClient adminClient = getOrCreateAdminClient(cluster);
             Collection<Node> nodes = adminClient.describeCluster().nodes().get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
             logger.info("成功连接到集群 {}，共 {} 个 Broker", cluster.getName(), nodes.size());
             return null;
         } catch (Exception e) {
+            invalidateClient(cluster.getId());
             logger.error("连接失败: {}", e.getMessage(), e);
             Throwable cause = e;
             while (cause.getCause() != null) cause = cause.getCause();
@@ -51,28 +247,24 @@ public class KafkaService {
         return testConnectionDetail(cluster) == null;
     }
 
-    /**
-     * 获取 Broker 数量
-     */
     public int getBrokerCount(Cluster cluster) {
-        try (AdminClient adminClient = createAdminClient(cluster)) {
+        try {
+            AdminClient adminClient = getOrCreateAdminClient(cluster);
             Collection<Node> nodes = adminClient.describeCluster().nodes().get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
             return nodes.size();
         } catch (Exception e) {
+            invalidateClient(cluster.getId());
             logger.error("获取 Broker 数量失败: {}", e.getMessage());
             return 0;
         }
     }
 
-    /**
-     * 列出所有 Topics（含分区数）
-     */
     public List<TopicSummary> listTopics(Cluster cluster) {
         List<TopicSummary> topics = new ArrayList<>();
-        try (AdminClient adminClient = createAdminClient(cluster)) {
+        try {
+            AdminClient adminClient = getOrCreateAdminClient(cluster);
             Set<String> topicNames = adminClient.listTopics().names().get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
 
-            // 过滤内部 topics
             Set<String> userTopics = new HashSet<>();
             for (String name : topicNames) {
                 if (!name.startsWith("__")) userTopics.add(name);
@@ -95,22 +287,20 @@ public class KafkaService {
 
             topics.sort(Comparator.comparing(TopicSummary::getName));
         } catch (Exception e) {
+            invalidateClient(cluster.getId());
             logger.error("获取 Topics 失败: {}", e.getMessage(), e);
         }
         return topics;
     }
 
-    /**
-     * 获取 Topic 详情
-     */
     public TopicDetails getTopicDetails(Cluster cluster, String topicName) {
         TopicDetails details = new TopicDetails();
         details.setName(topicName);
         details.setPartitionDetails(new ArrayList<>());
         details.setConfigs(new ArrayList<>());
 
-        try (AdminClient adminClient = createAdminClient(cluster)) {
-            // 1. 获取 Topic 描述
+        try {
+            AdminClient adminClient = getOrCreateAdminClient(cluster);
             TopicDescription desc = adminClient.describeTopics(Collections.singleton(topicName))
                 .allTopicNames().get(TIMEOUT_SECONDS, TimeUnit.SECONDS).get(topicName);
 
@@ -121,7 +311,6 @@ public class KafkaService {
                 details.setReplicationFactor(desc.partitions().get(0).replicas().size());
             }
 
-            // 2. 构建 Topic Partition 列表用于查询 offsets
             Map<TopicPartition, OffsetSpec> earliestSpecs = new HashMap<>();
             Map<TopicPartition, OffsetSpec> latestSpecs = new HashMap<>();
             for (TopicPartitionInfo p : desc.partitions()) {
@@ -130,13 +319,11 @@ public class KafkaService {
                 latestSpecs.put(tp, OffsetSpec.latest());
             }
 
-            // 3. 查询 earliest / latest offsets
             Map<TopicPartition, ListOffsetsResult.ListOffsetsResultInfo> earliestOffsets =
                 adminClient.listOffsets(earliestSpecs).all().get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
             Map<TopicPartition, ListOffsetsResult.ListOffsetsResultInfo> latestOffsets =
                 adminClient.listOffsets(latestSpecs).all().get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
 
-            // 4. 构建 PartitionDetail
             long totalMessages = 0;
             List<PartitionDetail> partitionDetails = new ArrayList<>();
             for (TopicPartitionInfo p : desc.partitions()) {
@@ -166,7 +353,6 @@ public class KafkaService {
             details.setPartitionDetails(partitionDetails);
             details.setTotalMessages(totalMessages);
 
-            // 5. 获取 Topic 配置
             try {
                 ConfigResource configResource = new ConfigResource(ConfigResource.Type.TOPIC, topicName);
                 Map<ConfigResource, org.apache.kafka.clients.admin.Config> configs =
@@ -192,30 +378,31 @@ public class KafkaService {
             }
 
         } catch (Exception e) {
+            invalidateClient(cluster.getId());
             logger.error("获取 Topic 详情失败: {}", e.getMessage(), e);
         }
 
         return details;
     }
 
-    /**
-     * 消费消息
-     */
     public List<KafkaMessage> consumeMessages(Cluster cluster, String topicName, int partition, long offset, int limit) {
         List<KafkaMessage> messages = new ArrayList<>();
 
-        Properties props = buildConsumerProps(cluster);
-        props.setProperty("group.id", "kafka-manager-" + UUID.randomUUID().toString());
-
-        try (KafkaConsumer<String, String> consumer = new KafkaConsumer<>(props)) {
+        try {
+            KafkaConsumer<String, String> consumer = getOrCreateConsumer(cluster);
             TopicPartition tp = new TopicPartition(topicName, partition);
             consumer.assign(Collections.singletonList(tp));
             consumer.seek(tp, offset);
 
-            long deadline = System.currentTimeMillis() + 8000;
+            long deadline = System.currentTimeMillis() + 60_000;
+            boolean firstPoll = true;
             while (messages.size() < limit && System.currentTimeMillis() < deadline) {
-                ConsumerRecords<String, String> records = consumer.poll(Duration.ofMillis(1000));
-                if (records.isEmpty()) continue;
+                ConsumerRecords<String, String> records = consumer.poll(Duration.ofMillis(firstPoll ? 30_000 : 3000));
+                firstPoll = false;
+                if (records.isEmpty()) {
+                    if (messages.isEmpty() && System.currentTimeMillis() < deadline) continue;
+                    break;
+                }
                 for (ConsumerRecord<String, String> record : records) {
                     if (messages.size() >= limit) break;
                     messages.add(new KafkaMessage(
@@ -229,15 +416,33 @@ public class KafkaService {
                 }
             }
         } catch (Exception e) {
+            invalidateConsumer(cluster.getId());
             logger.error("消费消息失败: {}", e.getMessage(), e);
         }
 
         return messages;
     }
 
-    /**
-     * 发送消息
-     */
+    private synchronized KafkaConsumer<String, String> getOrCreateConsumer(Cluster cluster) {
+        String key = cluster.getId();
+        KafkaConsumer<String, String> cached = consumerCache.get(key);
+        if (cached != null) {
+            return cached;
+        }
+        Properties props = buildConsumerProps(cluster);
+        props.setProperty("group.id", "kafka-manager-" + key);
+        KafkaConsumer<String, String> consumer = new KafkaConsumer<>(props);
+        consumerCache.put(key, consumer);
+        return consumer;
+    }
+
+    private synchronized void invalidateConsumer(String clusterId) {
+        KafkaConsumer<String, String> consumer = consumerCache.remove(clusterId);
+        if (consumer != null) {
+            try { consumer.close(Duration.ofSeconds(5)); } catch (Exception ignored) {}
+        }
+    }
+
     public boolean sendMessage(Cluster cluster, String topicName, String key, String value, Integer partition) {
         Properties props = buildProducerProps(cluster);
 
@@ -258,18 +463,15 @@ public class KafkaService {
         }
     }
 
-    /**
-     * 列出消费者组
-     */
     public List<ConsumerGroup> listConsumerGroups(Cluster cluster) {
         List<ConsumerGroup> groups = new ArrayList<>();
-        try (AdminClient adminClient = createAdminClient(cluster)) {
+        try {
+            AdminClient adminClient = getOrCreateAdminClient(cluster);
             Collection<ConsumerGroupListing> listings =
                 adminClient.listConsumerGroups().all().get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
 
             if (listings.isEmpty()) return groups;
 
-            // 批量描述
             Set<String> groupIds = new HashSet<>();
             for (ConsumerGroupListing listing : listings) groupIds.add(listing.groupId());
 
@@ -285,7 +487,6 @@ public class KafkaService {
                 g.setMembers(desc.members().size());
                 g.setCoordinator(desc.coordinator() != null ? desc.coordinator().id() : -1);
 
-                // 计算总 lag
                 long totalLag = calculateGroupLag(adminClient, desc.groupId());
                 g.setTotalLag(totalLag);
 
@@ -294,14 +495,12 @@ public class KafkaService {
 
             groups.sort(Comparator.comparing(ConsumerGroup::getGroupId));
         } catch (Exception e) {
+            invalidateClient(cluster.getId());
             logger.error("获取消费者组失败: {}", e.getMessage(), e);
         }
         return groups;
     }
 
-    /**
-     * 计算消费者组的总 Lag
-     */
     private long calculateGroupLag(AdminClient adminClient, String groupId) {
         try {
             Map<TopicPartition, OffsetAndMetadata> committedOffsets =
@@ -330,17 +529,14 @@ public class KafkaService {
         }
     }
 
-    /**
-     * 获取消费者组详情
-     */
     public ConsumerGroupDetails getConsumerGroupDetails(Cluster cluster, String groupId) {
         ConsumerGroupDetails details = new ConsumerGroupDetails();
         details.setGroupId(groupId);
         details.setMembers(new ArrayList<>());
         details.setOffsets(new ArrayList<>());
 
-        try (AdminClient adminClient = createAdminClient(cluster)) {
-            // 1. 获取组描述
+        try {
+            AdminClient adminClient = getOrCreateAdminClient(cluster);
             ConsumerGroupDescription desc = adminClient.describeConsumerGroups(Collections.singleton(groupId))
                 .all().get(TIMEOUT_SECONDS, TimeUnit.SECONDS).get(groupId);
 
@@ -350,7 +546,6 @@ public class KafkaService {
             details.setProtocolType(desc.partitionAssignor());
             details.setCoordinator(desc.coordinator() != null ? desc.coordinator().id() : -1);
 
-            // 2. 组成员
             List<ConsumerMember> members = new ArrayList<>();
             Map<String, MemberDescription> memberMap = new HashMap<>();
             for (MemberDescription m : desc.members()) {
@@ -360,7 +555,6 @@ public class KafkaService {
             }
             details.setMembers(members);
 
-            // 3. Offsets 详情
             Map<TopicPartition, OffsetAndMetadata> committedOffsets =
                 adminClient.listConsumerGroupOffsets(groupId).partitionsToOffsetAndMetadata().get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
 
@@ -377,7 +571,6 @@ public class KafkaService {
                 Map<TopicPartition, ListOffsetsResult.ListOffsetsResultInfo> latestOffsets =
                     adminClient.listOffsets(latestSpecs).all().get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
 
-                // 构建 TopicPartition -> member 映射
                 Map<TopicPartition, MemberDescription> tpToMember = new HashMap<>();
                 for (MemberDescription m : desc.members()) {
                     for (TopicPartition tp : m.assignment().topicPartitions()) {
@@ -419,22 +612,22 @@ public class KafkaService {
             }
 
         } catch (Exception e) {
+            invalidateClient(cluster.getId());
             logger.error("获取消费者组详情失败: {}", e.getMessage(), e);
         }
 
         return details;
     }
 
-    /**
-     * 创建 Topic
-     */
     public String createTopic(Cluster cluster, String topicName, int partitions, short replicationFactor) {
-        try (AdminClient adminClient = createAdminClient(cluster)) {
+        try {
+            AdminClient adminClient = getOrCreateAdminClient(cluster);
             NewTopic newTopic = new NewTopic(topicName, partitions, replicationFactor);
             adminClient.createTopics(Collections.singleton(newTopic)).all().get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
             logger.info("Topic 创建成功: {}", topicName);
             return null;
         } catch (Exception e) {
+            invalidateClient(cluster.getId());
             logger.error("创建 Topic 失败: {}", e.getMessage(), e);
             Throwable cause = e;
             while (cause.getCause() != null) cause = cause.getCause();
@@ -442,15 +635,14 @@ public class KafkaService {
         }
     }
 
-    /**
-     * 删除 Topic
-     */
     public String deleteTopic(Cluster cluster, String topicName) {
-        try (AdminClient adminClient = createAdminClient(cluster)) {
+        try {
+            AdminClient adminClient = getOrCreateAdminClient(cluster);
             adminClient.deleteTopics(Collections.singleton(topicName)).all().get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
             logger.info("Topic 删除成功: {}", topicName);
             return null;
         } catch (Exception e) {
+            invalidateClient(cluster.getId());
             logger.error("删除 Topic 失败: {}", e.getMessage(), e);
             Throwable cause = e;
             while (cause.getCause() != null) cause = cause.getCause();
@@ -458,11 +650,9 @@ public class KafkaService {
         }
     }
 
-    /**
-     * 获取分区的 earliest / latest offset
-     */
     public long[] getPartitionOffsetRange(Cluster cluster, String topicName, int partition) {
-        try (AdminClient adminClient = createAdminClient(cluster)) {
+        try {
+            AdminClient adminClient = getOrCreateAdminClient(cluster);
             TopicPartition tp = new TopicPartition(topicName, partition);
             Map<TopicPartition, OffsetSpec> earliestSpecs = Collections.singletonMap(tp, OffsetSpec.earliest());
             Map<TopicPartition, OffsetSpec> latestSpecs = Collections.singletonMap(tp, OffsetSpec.latest());
@@ -472,37 +662,31 @@ public class KafkaService {
 
             return new long[]{minOffset, maxOffset};
         } catch (Exception e) {
+            invalidateClient(cluster.getId());
             logger.error("获取分区 offset 范围失败: {}", e.getMessage());
             return new long[]{0, 0};
         }
     }
 
-    /**
-     * 根据时间戳获取该时间之后的第一条消息的 offset；若时间在末尾之后返回 -1
-     */
     public long getOffsetForTimestamp(Cluster cluster, String topicName, int partition, long timestampMs) {
-        try (AdminClient adminClient = createAdminClient(cluster)) {
+        try {
+            AdminClient adminClient = getOrCreateAdminClient(cluster);
             TopicPartition tp = new TopicPartition(topicName, partition);
             Map<TopicPartition, OffsetSpec> specs = Collections.singletonMap(tp, OffsetSpec.forTimestamp(timestampMs));
             ListOffsetsResult.ListOffsetsResultInfo info =
                 adminClient.listOffsets(specs).all().get(TIMEOUT_SECONDS, TimeUnit.SECONDS).get(tp);
             return info != null ? info.offset() : -1;
         } catch (Exception e) {
+            invalidateClient(cluster.getId());
             logger.error("按时间戳查询 offset 失败: {}", e.getMessage(), e);
             return -1;
         }
     }
 
-    /**
-     * 批量拉取所有 Topic 的分区数与总消息数，用于监控面板等场景。
-     * 在 **一个** AdminClient 会话里合并调用 describeTopics + listOffsets(earliest/latest)，
-     * 相比对每个 topic 单独调 getTopicDetails() 快一个数量级。
-     * 不加载 Topic 配置。
-     */
     public List<TopicSummary> listTopicsWithMetrics(Cluster cluster) {
         List<TopicSummary> result = new ArrayList<>();
-        try (AdminClient adminClient = createAdminClient(cluster)) {
-            // 1) 列出用户 topic
+        try {
+            AdminClient adminClient = getOrCreateAdminClient(cluster);
             Set<String> topicNames = adminClient.listTopics().names().get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
             Set<String> userTopics = new HashSet<>();
             for (String name : topicNames) {
@@ -510,11 +694,9 @@ public class KafkaService {
             }
             if (userTopics.isEmpty()) return result;
 
-            // 2) 一次性描述所有 topic
             Map<String, TopicDescription> descriptions =
                 adminClient.describeTopics(userTopics).allTopicNames().get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
 
-            // 3) 一次性列出所有分区的 earliest / latest offset
             Map<TopicPartition, OffsetSpec> earliestSpecs = new HashMap<>();
             Map<TopicPartition, OffsetSpec> latestSpecs = new HashMap<>();
             for (TopicDescription td : descriptions.values()) {
@@ -529,7 +711,6 @@ public class KafkaService {
             Map<TopicPartition, ListOffsetsResult.ListOffsetsResultInfo> latest =
                 adminClient.listOffsets(latestSpecs).all().get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
 
-            // 4) 汇总每个 topic 的消息数
             for (Map.Entry<String, TopicDescription> e : descriptions.entrySet()) {
                 String name = e.getKey();
                 TopicDescription td = e.getValue();
@@ -545,6 +726,7 @@ public class KafkaService {
             }
             result.sort(Comparator.comparing(TopicSummary::getName));
         } catch (Exception e) {
+            invalidateClient(cluster.getId());
             logger.error("批量获取 Topic 指标失败: {}", e.getMessage(), e);
         }
         return result;
@@ -556,8 +738,12 @@ public class KafkaService {
         Properties props = new Properties();
         props.setProperty("bootstrap.servers", cluster.getBootstrapServers());
         props.setProperty("security.protocol", cluster.getSecurityProtocol());
-        props.setProperty("request.timeout.ms", "10000");
-        props.setProperty("default.api.timeout.ms", "10000");
+        props.setProperty("request.timeout.ms", "30000");
+        props.setProperty("default.api.timeout.ms", "30000");
+        props.setProperty("socket.connection.setup.timeout.ms", "30000");
+        props.setProperty("socket.connection.setup.timeout.max.ms", "60000");
+        props.setProperty("reconnect.backoff.max.ms", "5000");
+        props.setProperty("connections.max.idle.ms", "600000");
 
         if ("SASL_PLAINTEXT".equals(cluster.getSecurityProtocol())) {
             props.setProperty(SaslConfigs.SASL_MECHANISM, cluster.getSaslMechanism());
@@ -592,6 +778,8 @@ public class KafkaService {
         props.setProperty("retries", "3");
         props.setProperty("key.serializer", "org.apache.kafka.common.serialization.StringSerializer");
         props.setProperty("value.serializer", "org.apache.kafka.common.serialization.StringSerializer");
+        props.setProperty("socket.connection.setup.timeout.ms", "30000");
+        props.setProperty("socket.connection.setup.timeout.max.ms", "60000");
 
         if ("SASL_PLAINTEXT".equals(cluster.getSecurityProtocol())) {
             props.setProperty(SaslConfigs.SASL_MECHANISM, cluster.getSaslMechanism());
@@ -614,6 +802,10 @@ public class KafkaService {
         props.setProperty("value.deserializer", "org.apache.kafka.common.serialization.StringDeserializer");
         props.setProperty("auto.offset.reset", "earliest");
         props.setProperty("max.poll.records", "500");
+        props.setProperty("request.timeout.ms", "30000");
+        props.setProperty("default.api.timeout.ms", "60000");
+        props.setProperty("socket.connection.setup.timeout.ms", "30000");
+        props.setProperty("socket.connection.setup.timeout.max.ms", "60000");
 
         if ("SASL_PLAINTEXT".equals(cluster.getSecurityProtocol())) {
             props.setProperty(SaslConfigs.SASL_MECHANISM, cluster.getSaslMechanism());

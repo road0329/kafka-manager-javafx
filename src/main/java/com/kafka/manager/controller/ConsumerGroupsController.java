@@ -49,7 +49,7 @@ public class ConsumerGroupsController implements ClusterAware {
 
     private Cluster cluster;
     private ConsumerGroup selectedGroup;
-    private final KafkaService kafkaService = new KafkaService();
+    private final KafkaService kafkaService = KafkaService.getInstance();
 
     @FXML
     public void initialize() {

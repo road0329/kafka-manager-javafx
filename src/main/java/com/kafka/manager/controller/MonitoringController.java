@@ -33,7 +33,7 @@ public class MonitoringController implements ClusterAware {
 
     private final ObservableList<TopicSummary> topicStats = FXCollections.observableArrayList();
     private Cluster cluster;
-    private final KafkaService kafkaService = new KafkaService();
+    private final KafkaService kafkaService = KafkaService.getInstance();
 
     @FXML
     public void initialize() {

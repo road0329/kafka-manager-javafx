@@ -1,6 +1,7 @@
 package com.kafka.manager.controller;
 
 import com.kafka.manager.model.Cluster;
+import com.kafka.manager.service.KafkaService;
 import com.kafka.manager.ui.IconFactory;
 import com.kafka.manager.util.ClusterStorage;
 import com.kafka.manager.util.I18n;
@@ -71,6 +72,10 @@ public class MainLayoutController {
         // 加载持久化的集群
         List<Cluster> saved = ClusterStorage.loadAll();
         clusters.addAll(saved);
+
+        for (Cluster c : saved) {
+            KafkaService.getInstance().preconnect(c);
+        }
 
         // 集群下拉框
         if (clusterComboBox != null) {
